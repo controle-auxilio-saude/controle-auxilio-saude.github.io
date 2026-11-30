@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Paleta própria e neutra (D-003): verde-azulado + cinza. Nenhuma cor institucional. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-marca-50: #f0fdfa;
+  --color-marca-100: #ccfbf1;
+  --color-marca-600: #0d9488;
+  --color-marca-700: #0f766e;
+  --color-marca-800: #115e59;
+  --color-marca-900: #134e4a;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+html {
+  font-size: 16px; /* evita zoom automático no iPhone */
+}
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
