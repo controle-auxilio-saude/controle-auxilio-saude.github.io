@@ -1,0 +1,148 @@
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Aviso, Cabecalho, Campo, Folha, Vazio } from '@/components/comum'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { formatarData, hojeISO, idadeEm } from '@/domain/datas'
+import { SITUACOES_TITULAR, TIPOS_DEPENDENTE, validarDependente } from '@/domain/dependentes'
+import type { Dependente, SituacaoTitular, Titular, TipoDependente } from '@/domain/tipos'
+import { excluir, restaurar, salvar, useDependentes, useTitular } from '@/data/repositorio'
+import { usuarioDoBanco } from '@/data/db'
+import { Select } from '../despesas/FormDespesa'
+
+export function FormTitular({ titular, aoSalvar }: { titular: Titular; aoSalvar?: () => void }) {
+  const [t, setT] = useState(titular)
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        await salvar('titulares', { ...t, cnpjs_vinculados: t.cnpjs_vinculados.filter(Boolean) })
+        toast.success('Dados do titular salvos.')
+        aoSalvar?.()
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="Situação" ajuda="IN 334/2026, art. 5º, I">
+          {(id) => (
+            <Select id={id} value={t.situacao} onChange={(e) => setT({ ...t, situacao: e.target.value as SituacaoTitular })}>
+              {Object.entries(SITUACOES_TITULAR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Select>
+          )}
+        </Campo>
+        <Campo rotulo="Matrícula (opcional)">{(id) => <Input id={id} inputMode="numeric" value={t.matricula ?? ''} onChange={(e) => setT({ ...t, matricula: e.target.value || null })} />}</Campo>
+        <Campo rotulo="CPF (opcional)" ajuda="Usado no relatório de IR e para alertar se o prestador for você mesmo.">{(id) => <Input id={id} inputMode="numeric" value={t.cpf ?? ''} onChange={(e) => setT({ ...t, cpf: e.target.value || null })} />}</Campo>
+        <Campo rotulo="CNPJs de empresas suas, do cônjuge ou de dependentes (opcional)" ajuda="Separe por vírgula. Serviço prestado por essas empresas não é ressarcido (FAQ, art. 21 da Portaria DGP/PF 3.255/2026).">
+          {(id) => <Input id={id} value={t.cnpjs_vinculados.join(', ')} onChange={(e) => setT({ ...t, cnpjs_vinculados: e.target.value.split(',').map((x) => x.trim()) })} />}
+        </Campo>
+      </div>
+      <label className="flex min-h-11 items-start gap-3 text-sm">
+        <Checkbox className="mt-0.5 size-5" checked={t.renuncia_per_capita} onCheckedChange={(v) => setT({ ...t, renuncia_per_capita: Boolean(v) })} />
+        <span>Formalizei o termo de opção/renúncia à participação da União no custeio da saúde suplementar (per capita).</span>
+      </label>
+      {!t.renuncia_per_capita && (
+        <Aviso nivel="aviso" fonte="IN 334/2026, arts. 4º e 6º, III; Parecer nº 988/2026/CONJUR-MJSP (opinativo)">
+          A IN veda receber o auxílio junto com o per capita e exige a renúncia formal. O Parecer 988/2026 opina pela possibilidade de cumulação no caso de plano de autogestão, mas é opinativo e não há ato de aprovação nas fontes carregadas.
+        </Aviso>
+      )}
+      <Button type="submit" size="lg">Salvar titular</Button>
+    </form>
+  )
+}
+
+function FormDependente({ inicial, situacao, aoFechar }: { inicial: Dependente; situacao: SituacaoTitular; aoFechar: () => void }) {
+  const [d, setD] = useState(inicial)
+  const avisos = validarDependente(d, situacao)
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        if (!d.nome.trim()) return toast.error('Informe o nome.')
+        await salvar('dependentes', d)
+        toast.success('Dependente salvo.')
+        aoFechar()
+      }}
+    >
+      <Campo rotulo="Nome">{(id) => <Input id={id} value={d.nome} onChange={(e) => setD({ ...d, nome: e.target.value })} required />}</Campo>
+      <Campo rotulo="Tipo" ajuda={TIPOS_DEPENDENTE[d.tipo].ref}>
+        {(id) => (
+          <Select id={id} value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value as TipoDependente })}>
+            {Object.entries(TIPOS_DEPENDENTE).map(([k, v]) => <option key={k} value={k}>{v.rotulo}</option>)}
+          </Select>
+        )}
+      </Campo>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="CPF">{(id) => <Input id={id} inputMode="numeric" value={d.cpf ?? ''} onChange={(e) => setD({ ...d, cpf: e.target.value || null })} />}</Campo>
+        <Campo rotulo="Data de nascimento">{(id) => <Input id={id} type="date" value={d.data_nascimento ?? ''} onChange={(e) => setD({ ...d, data_nascimento: e.target.value || null })} />}</Campo>
+      </div>
+      {(d.tipo === 'filho' || d.tipo === 'enteado_tutelado_guarda') && (
+        <div className="grid gap-1">
+          <label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox className="size-5" checked={d.invalido_pcd} onCheckedChange={(v) => setD({ ...d, invalido_pcd: Boolean(v) })} /> Inválido ou pessoa com deficiência</label>
+          <label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox className="size-5" checked={d.estudante} onCheckedChange={(v) => setD({ ...d, estudante: Boolean(v) })} /> Estudante de curso reconhecido pelo MEC</label>
+        </div>
+      )}
+      {avisos.map((a, i) => <Aviso key={i} nivel={a.nivel} fonte={a.ref}>{a.texto}</Aviso>)}
+      <Button type="submit" size="lg">Salvar dependente</Button>
+    </form>
+  )
+}
+
+export function ListaDependentes() {
+  const dependentes = useDependentes()
+  const titular = useTitular()
+  const [editando, setEditando] = useState<Dependente | null>(null)
+  const novo = (): Dependente => ({ id: crypto.randomUUID(), user_id: usuarioDoBanco(), nome: '', cpf: null, data_nascimento: null, tipo: 'filho', invalido_pcd: false, estudante: false, observacoes: null })
+  const situacao = titular?.situacao ?? 'ativo'
+  return (
+    <div className="grid gap-3">
+      {situacao === 'pensionista' && <Aviso nivel="erro" fonte="IN 334/2026, art. 5º, § 3º">O pensionista não pode incluir dependentes no auxílio-saúde.</Aviso>}
+      {dependentes.length === 0 ? (
+        <Vazio titulo="Nenhum dependente cadastrado">Dependentes são opcionais.</Vazio>
+      ) : (
+        <ul className="grid gap-2">
+          {dependentes.map((d) => {
+            const avisos = validarDependente(d, situacao)
+            return (
+              <li key={d.id} className="flex items-center gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{d.nome}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {TIPOS_DEPENDENTE[d.tipo].rotulo}
+                    {d.data_nascimento && ` · ${formatarData(d.data_nascimento)} (${idadeEm(d.data_nascimento, hojeISO())} anos)`}
+                  </p>
+                  {avisos.filter((a) => a.nivel === 'erro').map((a, i) => <p key={i} className="text-xs text-destructive">{a.texto}</p>)}
+                </div>
+                <Button variant="ghost" size="icon" aria-label={`Editar ${d.nome}`} onClick={() => setEditando(d)}><Pencil /></Button>
+                <Button variant="ghost" size="icon" aria-label={`Excluir ${d.nome}`} onClick={async () => { await excluir('dependentes', d.id); toast('Dependente excluído', { action: { label: 'Desfazer', onClick: () => void restaurar('dependentes', d.id) } }) }}><Trash2 /></Button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Button variant="outline" onClick={() => setEditando(novo())}><Plus aria-hidden /> Adicionar dependente</Button>
+      <Folha aberta={editando != null} aoFechar={() => setEditando(null)} titulo={editando?.nome ? 'Editar dependente' : 'Novo dependente'} descricao="IN 334/2026, art. 5º, II">
+        {editando && <FormDependente key={editando.id} inicial={editando} situacao={situacao} aoFechar={() => setEditando(null)} />}
+      </Folha>
+    </div>
+  )
+}
+
+export default function Beneficiarios() {
+  const titular = useTitular()
+  return (
+    <>
+      <Cabecalho titulo="Titular e dependentes" voltar="/mais" />
+      <section className="mb-6 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
+        <h2 className="mb-3 font-semibold">Titular</h2>
+        {titular && <FormTitular key={titular.id + (titular.updated_at ?? '')} titular={titular} />}
+      </section>
+      <section>
+        <h2 className="mb-3 font-semibold">Dependentes</h2>
+        <ListaDependentes />
+      </section>
+    </>
+  )
+}

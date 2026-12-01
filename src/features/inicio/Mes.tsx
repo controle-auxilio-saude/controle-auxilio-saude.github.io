@@ -1,0 +1,122 @@
+import { ChevronLeft, ChevronRight, ClipboardCopy, Layers, Plus } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { toast } from 'sonner'
+import { Aviso, Carregando, Folha, Vazio, Valor } from '@/components/comum'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { anoDe, competencia, mesDe, nomeCompetencia } from '@/domain/datas'
+import { AVISO_EXCEDENTE, resumoAno } from '@/domain/limites'
+import { gerarObservacao } from '@/domain/observacao'
+import { useAdicionais, useDependentes, useDespesas, useLimites } from '@/data/repositorio'
+import { ItemDespesa } from '../despesas/ItemDespesa'
+
+const ROTULO_SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as const
+
+function vizinho(comp: string, delta: number) {
+  const d = new Date(Date.UTC(anoDe(comp), mesDe(comp) - 1 + delta, 1))
+  return competencia(d.getUTCFullYear(), d.getUTCMonth() + 1)
+}
+
+export function Mes() {
+  const { comp = '' } = useParams()
+  const navegar = useNavigate()
+  const despesas = useDespesas()
+  const limites = useLimites()
+  const adicionais = useAdicionais()
+  const dependentes = useDependentes()
+  const [selecao, setSelecao] = useState<Set<string>>(new Set())
+  const [modoSelecao, setModoSelecao] = useState(false)
+  const [obs, setObs] = useState<string | null>(null)
+  const toque = useRef<{ x: number; y: number } | null>(null)
+
+  const ano = anoDe(comp)
+  const mes = mesDe(comp)
+  const m = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano).meses[mes - 1], [despesas, limites, adicionais, ano, mes])
+  const doMes = useMemo(() => (despesas ?? []).filter((d) => d.competencia === comp).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa)), [despesas, comp])
+
+  if (!/^\d{4}-\d{2}$/.test(comp)) return <Vazio titulo="Mês inválido" />
+  if (!despesas) return <Carregando />
+
+  const ir = (delta: number) => navegar(`/mes/${vizinho(comp, delta)}`, { replace: true })
+
+  return (
+    <div
+      onTouchStart={(e) => (toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+      onTouchEnd={(e) => {
+        // deslizar entre os meses (gesto horizontal largo, fora dos cartões de despesa)
+        if (!toque.current || (e.target as HTMLElement).closest('li')) return
+        const dx = e.changedTouches[0].clientX - toque.current.x
+        const dy = e.changedTouches[0].clientY - toque.current.y
+        if (Math.abs(dx) > 80 && Math.abs(dx) > 2 * Math.abs(dy)) ir(dx < 0 ? 1 : -1)
+        toque.current = null
+      }}
+    >
+      <header className="mb-4 flex items-center gap-2">
+        <Link to={`/?ano=${ano}`} className="-ml-2 grid size-11 place-items-center rounded-lg hover:bg-muted" aria-label="Voltar ao ano"><span aria-hidden className="text-2xl">‹</span></Link>
+        <Button variant="ghost" size="icon" onClick={() => ir(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
+        <h1 className="flex-1 text-center text-xl font-semibold">{nomeCompetencia(comp)}</h1>
+        <Button variant="ghost" size="icon" onClick={() => ir(1)} aria-label="Próximo mês"><ChevronRight /></Button>
+      </header>
+
+      <section aria-label="Resumo do mês" className="mb-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Total gasto ({m.quantidade} nota{m.quantidade === 1 ? '' : 's'})</span>
+          <Badge variant="secondary">{ROTULO_SITUACAO[m.situacao]}</Badge>
+        </div>
+        <Valor v={m.totalGasto} className="block text-3xl font-bold" />
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+          <div><dt className="text-muted-foreground">Limite mensal vigente</dt><dd><Valor v={m.limite} /></dd></div>
+          <div><dt className="text-muted-foreground">Reembolsável</dt><dd className="font-semibold text-primary"><Valor v={m.reembolsavel} /></dd></div>
+          <div><dt className="text-muted-foreground">Excedente</dt><dd><Valor v={m.excedente} /></dd></div>
+          {m.adicionalUsado > 0 && <div><dt className="text-muted-foreground">Limite adicional usado</dt><dd><Valor v={m.adicionalUsado} /></dd></div>}
+          <div><dt className="text-muted-foreground">Solicitado</dt><dd><Valor v={m.solicitado} /></dd></div>
+          <div><dt className="text-muted-foreground">Reembolsado</dt><dd><Valor v={m.reembolsado} /></dd></div>
+          <div><dt className="text-muted-foreground">Glosado</dt><dd><Valor v={m.glosado} /></dd></div>
+        </dl>
+        {m.excedente > 0 && <div className="mt-3"><Aviso nivel="aviso">{AVISO_EXCEDENTE}</Aviso></div>}
+        {m.limite === 0 && <div className="mt-3"><Aviso>Não há limite cadastrado para este mês. Ajuste o histórico em Mais → Configurações.</Aviso></div>}
+      </section>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Link to={`/lancar?comp=${comp}`} className={buttonVariants({ className: 'flex-1' })}><Plus aria-hidden /> Lançar neste mês</Link>
+        <Link to={`/lote?comp=${comp}`} className={buttonVariants({ variant: 'outline' })}><Layers aria-hidden /> Em lote</Link>
+        <Button variant="outline" onClick={() => { setModoSelecao(!modoSelecao); setSelecao(new Set()) }} disabled={doMes.length === 0}>
+          <ClipboardCopy aria-hidden /> {modoSelecao ? 'Cancelar' : 'Texto da Observação'}
+        </Button>
+      </div>
+      {modoSelecao && (
+        <div className="mb-3">
+          <Aviso>
+            Marque as despesas do mesmo prestador para gerar o texto do campo Observação do portal (Guia Ilustrado: despesa única ou em lote).
+            <Button className="mt-2" disabled={selecao.size === 0} onClick={() => setObs(gerarObservacao(doMes.filter((d) => selecao.has(d.id))))}>Gerar texto ({selecao.size})</Button>
+          </Aviso>
+        </div>
+      )}
+
+      {doMes.length === 0 ? (
+        <Vazio titulo="Nenhuma despesa neste mês">Use “Lançar neste mês” ou o botão + para registrar a primeira nota.</Vazio>
+      ) : (
+        <ul className="grid gap-2" aria-label="Despesas do mês">
+          {doMes.map((d) => (
+            <ItemDespesa
+              key={d.id}
+              d={d}
+              dependentes={dependentes}
+              selecionavel={modoSelecao}
+              selecionado={selecao.has(d.id)}
+              aoSelecionar={(v) => setSelecao((s) => { const n = new Set(s); if (v) n.add(d.id); else n.delete(d.id); return n })}
+            />
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-center text-xs text-muted-foreground">Dica: deslize uma despesa para a esquerda para editar ou excluir. Deslize a tela para trocar de mês.</p>
+
+      <Folha aberta={obs != null} aoFechar={() => setObs(null)} titulo="Texto do campo Observação" descricao="Confira e cole no portal oficial. Base: Guia Ilustrado (regras de preenchimento).">
+        <Textarea value={obs ?? ''} onChange={(e) => setObs(e.target.value)} rows={6} className="text-base" />
+        <Button onClick={() => { void navigator.clipboard.writeText(obs ?? ''); toast.success('Texto copiado.') }}><ClipboardCopy aria-hidden /> Copiar</Button>
+      </Folha>
+    </div>
+  )
+}

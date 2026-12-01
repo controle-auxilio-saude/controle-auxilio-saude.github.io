@@ -1,0 +1,71 @@
+import Dexie, { type Table } from 'dexie'
+import type { Anexo, Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Titular } from '@/domain/tipos'
+
+/**
+ * Cache offline (IndexedDB via Dexie). Um banco por usuário, apagado no "Sair".
+ * _dirty: carimbo da última alteração local ainda não enviada (0 = sincronizado).
+ */
+export type Local<T> = T & { _dirty?: number }
+export type AnexoLocal = Local<Anexo> & { blob?: Blob; _upload?: number }
+
+export const TABELAS_SYNC = ['titulares', 'dependentes', 'limites', 'limites_adicionais', 'configuracoes', 'modelos_mapeamento', 'despesas', 'anexos'] as const
+export type TabelaSync = (typeof TABELAS_SYNC)[number]
+
+export class BancoLocal extends Dexie {
+  titulares!: Table<Local<Titular>, string>
+  dependentes!: Table<Local<Dependente>, string>
+  despesas!: Table<Local<Despesa>, string>
+  anexos!: Table<AnexoLocal, string>
+  limites!: Table<Local<Limite>, string>
+  limites_adicionais!: Table<Local<LimiteAdicional>, string>
+  configuracoes!: Table<Local<Configuracoes>, string>
+  modelos_mapeamento!: Table<Local<ModeloMapeamento>, string>
+  perfil!: Table<Perfil, string>
+  meta!: Table<{ chave: string; valor: string }, string>
+
+  constructor(userId: string) {
+    super(`auxilio-saude-${userId}`)
+    this.version(1).stores({
+      titulares: 'id, _dirty',
+      dependentes: 'id, _dirty',
+      despesas: 'id, competencia, data_despesa, categoria, beneficiario_id, status, _dirty',
+      anexos: 'id, despesa_id, _dirty',
+      limites: 'id, _dirty',
+      limites_adicionais: 'id, ano, _dirty',
+      configuracoes: 'id, _dirty',
+      modelos_mapeamento: 'id, _dirty',
+      perfil: 'id',
+      meta: 'chave',
+    })
+  }
+}
+
+let atual: BancoLocal | null = null
+let usuarioAtual: string | null = null
+
+export function abrirBanco(userId: string): BancoLocal {
+  if (atual && usuarioAtual === userId) return atual
+  atual?.close()
+  atual = new BancoLocal(userId)
+  usuarioAtual = userId
+  return atual
+}
+
+export function banco(): BancoLocal {
+  if (!atual) throw new Error('Banco local não aberto (usuário não autenticado).')
+  return atual
+}
+
+export const usuarioDoBanco = (): string => {
+  if (!usuarioAtual) throw new Error('Sem usuário')
+  return usuarioAtual
+}
+
+export async function apagarBancoLocal(): Promise<void> {
+  if (!atual) return
+  const nome = atual.name
+  atual.close()
+  atual = null
+  usuarioAtual = null
+  await Dexie.delete(nome)
+}

@@ -1,0 +1,41 @@
+import { ChevronRight, FileDown, FileUp, Gavel, Settings, Smartphone, UserRound, Users } from 'lucide-react'
+import { Link } from 'react-router'
+import { Cabecalho } from '@/components/comum'
+import { NOME_APP } from '@/domain/avisos'
+
+const ITENS = [
+  { para: '/mais/beneficiarios', rotulo: 'Titular e dependentes', desc: 'Situação, matrícula, renúncia ao per capita e dependentes', icone: Users },
+  { para: '/mais/importar', rotulo: 'Importar planilha ou Word', desc: 'Excel, CSV ou .docx, com classificação automática', icone: FileUp },
+  { para: '/mais/exportar', rotulo: 'Exportações e relatório de IR', desc: 'Excel, PDF, Word, CSV e ZIP de comprovantes', icone: FileDown },
+  { para: '/mais/glosas', rotulo: 'Glosas e recursos', desc: 'Despesas glosadas, fases e justificativa em PDF', icone: Gavel },
+  { para: '/mais/configuracoes', rotulo: 'Configurações', desc: 'Limites, data inicial, IRPF, tema, IA, backup', icone: Settings },
+  { para: '/mais/perfil', rotulo: 'Meu perfil', desc: 'Nome, e-mail, senha, sair e excluir conta', icone: UserRound },
+]
+
+export default function Mais() {
+  return (
+    <>
+      <Cabecalho titulo="Mais" />
+      <ul className="grid gap-2">
+        {ITENS.map(({ para, rotulo, desc, icone: I }) => (
+          <li key={para}>
+            <Link to={para} className="flex min-h-16 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/5 hover:ring-primary/40">
+              <I className="size-6 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 flex-1"><span className="block font-medium">{rotulo}</span><span className="block text-xs text-muted-foreground">{desc}</span></span>
+              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <section className="mt-6 rounded-2xl bg-card p-4 text-sm ring-1 ring-foreground/5">
+        <h2 className="mb-2 flex items-center gap-2 font-semibold"><Smartphone className="size-5" aria-hidden /> Instalar como aplicativo</h2>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Android (Chrome): menu ⋮ → <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+          <li>iPhone (Safari): botão Compartilhar → <strong>Adicionar à Tela de Início</strong>.</li>
+          <li>Computador (Chrome/Edge): ícone de instalação na barra de endereço → <strong>Instalar aplicativo</strong>.</li>
+        </ul>
+        <p className="mt-3 text-xs text-muted-foreground">{NOME_APP} · aplicativo independente e não oficial. Não envia pedidos ao portal oficial nem se conecta a ele.</p>
+      </section>
+    </>
+  )
+}

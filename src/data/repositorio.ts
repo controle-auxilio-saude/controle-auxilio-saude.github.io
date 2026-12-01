@@ -1,0 +1,97 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { DATA_INICIAL_PADRAO, LIMITE_PADRAO } from '@/domain/limites'
+import type { Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Titular } from '@/domain/tipos'
+import { banco, usuarioDoBanco, type AnexoLocal, type TabelaSync } from './db'
+import { agendarSync } from './sync'
+
+const marca = () => Date.now()
+
+/** Grava (insere ou altera) uma linha localmente e agenda a sincronização. */
+export async function salvar<T extends { id: string }>(tabela: TabelaSync, linha: T): Promise<T> {
+  const registro = { ...linha, user_id: usuarioDoBanco(), deleted: (linha as { deleted?: boolean }).deleted ?? false, _dirty: marca() }
+  await banco().table(tabela).put(registro)
+  agendarSync()
+  return registro
+}
+
+export async function salvarVarios<T extends { id: string }>(tabela: TabelaSync, linhas: T[]): Promise<void> {
+  const uid = usuarioDoBanco()
+  const m = marca()
+  await banco().table(tabela).bulkPut(linhas.map((l) => ({ ...l, user_id: uid, deleted: false, _dirty: m })))
+  agendarSync()
+}
+
+/** Exclusão lógica (sincronizada). Retorna a linha anterior para o "desfazer". */
+export async function excluir(tabela: TabelaSync, id: string) {
+  const t = banco().table(tabela)
+  const antes = await t.get(id)
+  if (!antes) return null
+  await t.put({ ...antes, deleted: true, _dirty: marca() })
+  if (tabela === 'despesas') {
+    const anexos = await banco().anexos.where('despesa_id').equals(id).toArray()
+    for (const a of anexos) await banco().anexos.put({ ...a, deleted: true, _dirty: marca() })
+  }
+  agendarSync()
+  return antes
+}
+
+export async function restaurar(tabela: TabelaSync, id: string) {
+  const t = banco().table(tabela)
+  const l = await t.get(id)
+  if (!l) return
+  await t.put({ ...l, deleted: false, _dirty: marca() })
+  if (tabela === 'despesas') {
+    const anexos = await banco().anexos.where('despesa_id').equals(id).toArray()
+    for (const a of anexos) await banco().anexos.put({ ...a, deleted: false, _dirty: marca() })
+  }
+  agendarSync()
+}
+
+export async function anexarArquivo(despesaId: string, arquivo: Blob, nome: string): Promise<AnexoLocal> {
+  const uid = usuarioDoBanco()
+  const id = crypto.randomUUID()
+  const seguro = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').slice(-80)
+  const a: AnexoLocal = { id, user_id: uid, despesa_id: despesaId, storage_path: `${uid}/${despesaId}/${id}-${seguro}`, nome, mime: arquivo.type || null, tamanho: arquivo.size, deleted: false, blob: arquivo, _upload: 1, _dirty: marca() }
+  await banco().anexos.put(a)
+  agendarSync()
+  return a
+}
+
+// ---------------------------------------------------------------------------
+// Consultas reativas
+// ---------------------------------------------------------------------------
+const ativos = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted)
+
+export const useDespesas = (): Despesa[] | undefined => useLiveQuery(async () => ativos(await banco().despesas.toArray()), [])
+export const useDespesa = (id?: string) => useLiveQuery(async () => (id ? banco().despesas.get(id) : undefined), [id])
+export const useDependentes = (): Dependente[] => useLiveQuery(async () => ativos(await banco().dependentes.toArray()).sort((a, b) => a.nome.localeCompare(b.nome)), []) ?? []
+export const useTitular = (): Titular | null | undefined => useLiveQuery(async () => ativos(await banco().titulares.toArray())[0] ?? null, [])
+export const useLimites = (): Limite[] => useLiveQuery(async () => ativos(await banco().limites.toArray()).sort((a, b) => a.inicio_vigencia.localeCompare(b.inicio_vigencia)), []) ?? []
+export const useAdicionais = (): LimiteAdicional[] => useLiveQuery(async () => ativos(await banco().limites_adicionais.toArray()), []) ?? []
+export const useConfig = (): Configuracoes | null | undefined => useLiveQuery(async () => ativos(await banco().configuracoes.toArray())[0] ?? null, [])
+export const useModelos = (): ModeloMapeamento[] => useLiveQuery(async () => ativos(await banco().modelos_mapeamento.toArray()), []) ?? []
+export const usePerfil = (): Perfil | undefined => useLiveQuery(async () => (await banco().perfil.toArray())[0], [])
+export const useAnexos = (despesaId?: string) => useLiveQuery(async () => (despesaId ? ativos(await banco().anexos.where('despesa_id').equals(despesaId).toArray()) : []), [despesaId]) ?? []
+export const usePendentes = () => useLiveQuery(async () => {
+  let n = 0
+  for (const t of ['despesas', 'dependentes', 'anexos', 'limites'] as const) n += await banco().table(t).where('_dirty').above(0).count()
+  return n
+}, []) ?? 0
+
+/**
+ * Garante os padrões do usuário: titular, configurações e o primeiro limite. O limite e a data
+ * inicial vêm da fonte secundária e ficam editáveis (D-004).
+ */
+export async function garantirPadroes(): Promise<void> {
+  const db = banco()
+  const uid = usuarioDoBanco()
+  if ((await db.configuracoes.count()) === 0) {
+    await salvar('configuracoes', { id: crypto.randomUUID(), user_id: uid, data_inicial: DATA_INICIAL_PADRAO, ano_base_ir: new Date().getFullYear(), irpf: {}, preferencias: {} } satisfies Configuracoes)
+  }
+  if ((await db.limites.count()) === 0) {
+    await salvar('limites', { id: crypto.randomUUID(), user_id: uid, valor: LIMITE_PADRAO, inicio_vigencia: DATA_INICIAL_PADRAO, fonte: 'Padrão do app — resumo jornalístico (fonte secundária); conferir o ato do DG' } satisfies Limite)
+  }
+  if ((await db.titulares.count()) === 0) {
+    await salvar('titulares', { id: crypto.randomUUID(), user_id: uid, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [] } satisfies Titular)
+  }
+}

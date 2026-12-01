@@ -11,9 +11,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
-    "test:rls": "vitest run -c vitest.rls.config.ts"
+    "test:rls": "vitest run -c vitest.rls.config.ts",
+    "indice": "tsx scripts/gerar-indice.ts",
+    "predev": "npm run indice",
+    "prebuild": "npm run indice",
+    "pretest": "npm run indice",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@supabase/supabase-js": "^2.120.0",
