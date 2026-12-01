@@ -1,0 +1,77 @@
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Carregando } from '@/components/Carregando'
+import { abrirBanco, banco } from '@/data/db'
+import { garantirPadroes, usePerfil } from '@/data/repositorio'
+import { iniciarSyncAutomatico, sincronizar } from '@/data/sync'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from './auth/AuthProvider'
+
+const NovaSenha = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.NovaSenha })))
+const AppShell = lazy(() => import('@/features/layout/AppShell').then((m) => ({ default: m.AppShell })))
+const Inicio = lazy(() => import('@/features/inicio/Inicio').then((m) => ({ default: m.Inicio })))
+const Mes = lazy(() => import('@/features/inicio/Mes').then((m) => ({ default: m.Mes })))
+const Lancar = lazy(() => import('@/features/despesas/Lancar').then((m) => ({ default: m.Lancar })))
+const Painel = lazy(() => import('@/features/painel/Painel'))
+const EditarDespesa = lazy(() => import('@/features/despesas/EditarDespesa'))
+const Lote = lazy(() => import('@/features/despesas/Lote'))
+const ListaFiltrada = lazy(() => import('@/features/despesas/ListaFiltrada'))
+const Duvidas = lazy(() => import('@/features/duvidas/Duvidas'))
+const Documento = lazy(() => import('@/features/duvidas/Documento'))
+const Mais = lazy(() => import('@/features/mais/Mais'))
+const Glosas = lazy(() => import('@/features/glosas/Glosas'))
+const Importacao = lazy(() => import('@/features/importacao/Importacao'))
+const Exportacoes = lazy(() => import('@/features/exportacoes/Exportacoes'))
+const Beneficiarios = lazy(() => import('@/features/config/Beneficiarios'))
+const Configuracoes = lazy(() => import('@/features/config/Configuracoes'))
+const Perfil = lazy(() => import('@/features/config/Perfil'))
+const Assistente = lazy(() => import('@/features/onboarding/Assistente'))
+
+function Carregar({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Carregando />}>{children}</Suspense>
+}
+
+/** Parte do app que só existe com sessão: banco local (Dexie), sincronização e rotas. */
+export default function AppAutenticado({ userId }: { userId: string }) {
+  // abre o banco local já no render (idempotente), antes de as telas consultarem o Dexie
+  abrirBanco(userId)
+  useEffect(() => {
+    void supabase.from('perfis').select('*').maybeSingle().then(({ data }) => data && banco().perfil.put(data))
+    void garantirPadroes().then(() => sincronizar())
+    return iniciarSyncAutomatico()
+  }, [userId])
+  return <Rotas />
+}
+
+function Rotas() {
+  const perfil = usePerfil()
+  const { recuperacao } = useAuth()
+  const { pathname } = useLocation()
+  if (recuperacao) return <Carregar><NovaSenha /></Carregar>
+  // primeiro uso: assistente (perfil e dependentes), que pode ser pulado
+  if (perfil && !perfil.onboarding_concluido && pathname !== '/boas-vindas') return <Navigate to="/boas-vindas" replace />
+  return (
+    <Routes>
+      <Route path="/boas-vindas" element={<Carregar><Assistente /></Carregar>} />
+      <Route element={<Carregar><AppShell /></Carregar>}>
+        <Route index element={<Carregar><Inicio /></Carregar>} />
+        <Route path="mes/:comp" element={<Carregar><Mes /></Carregar>} />
+        <Route path="lancar" element={<Carregar><Lancar /></Carregar>} />
+        <Route path="lote" element={<Carregar><Lote /></Carregar>} />
+        <Route path="despesa/:id" element={<Carregar><EditarDespesa /></Carregar>} />
+        <Route path="despesas" element={<Carregar><ListaFiltrada /></Carregar>} />
+        <Route path="graficos" element={<Carregar><Painel /></Carregar>} />
+        <Route path="duvidas" element={<Carregar><Duvidas /></Carregar>} />
+        <Route path="duvidas/doc/:doc" element={<Carregar><Documento /></Carregar>} />
+        <Route path="mais" element={<Carregar><Mais /></Carregar>} />
+        <Route path="mais/glosas" element={<Carregar><Glosas /></Carregar>} />
+        <Route path="mais/importar" element={<Carregar><Importacao /></Carregar>} />
+        <Route path="mais/exportar" element={<Carregar><Exportacoes /></Carregar>} />
+        <Route path="mais/beneficiarios" element={<Carregar><Beneficiarios /></Carregar>} />
+        <Route path="mais/configuracoes" element={<Carregar><Configuracoes /></Carregar>} />
+        <Route path="mais/perfil" element={<Carregar><Perfil /></Carregar>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}

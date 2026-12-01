@@ -14,7 +14,7 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 
 **D-005 — Inciso do art. 7º por linha da Matriz.** A Matriz não indica inciso. O app usa o agrupamento do pedido e, na Atividade física, separa por linha: programas coletivos (Wellhub/TotalPass/Gympass) = inciso IV, porque o texto do IV trata de "programas ou planos coletivos de bem-estar"; academias, atividade física, pilates e personal = inciso III. O teste confere literalmente as 5 colunas de cada uma das 42 linhas contra `docs/fontes/matriz-comprovacao-documental.md`.
 
-**D-006 — Despesa no exterior é um modificador. [REVISAR]** O pedido diz que a linha "exterior" se aplica "sobre qualquer categoria". A despesa fica na categoria real (ex.: Consultas) e ganha a marcação "no exterior". Essa marcação acrescenta ao checklist os requisitos da linha de exterior e a divergência do câmbio. Nos gráficos, a despesa conta na categoria real, e "Exterior" vira filtro. A categoria "Exterior" continua disponível para quem não quiser classificar a despesa em outra categoria. Alternativa: mostrar "Exterior" como fatia própria do gráfico.
+**D-006 — Despesa no exterior é um modificador.** (Mantida: o responsável pediu para seguir com todos os itens sem revisão adicional.) O pedido diz que a linha "exterior" se aplica "sobre qualquer categoria". A despesa fica na categoria real (ex.: Consultas) e ganha a marcação "no exterior". Essa marcação acrescenta ao checklist os requisitos da linha de exterior e a divergência do câmbio. Nos gráficos, a despesa conta na categoria real, e "Exterior" vira filtro. A categoria "Exterior" continua disponível para quem não quiser classificar a despesa em outra categoria. Alternativa: mostrar "Exterior" como fatia própria do gráfico.
 
 **D-007 — Divergências entre fontes não são resolvidas pelo app.** As três divergências que a própria Matriz aponta (comprovante de vacinação, armação só com lentes, câmbio BCB) aparecem no checklist como "recomendado", com as fontes, e nunca como "exigido".
 
@@ -24,7 +24,7 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 
 ## Decisões antecipadas para as próximas etapas
 
-**D-010 — GitHub Pages.** O `base` do Vite vem da variável `VITE_BASE` (no workflow: `/<repositorio>/`), e as rotas usam `HashRouter`.
+**D-010 — GitHub Pages.** O `base` do Vite vem da variável `VITE_BASE` (no workflow: `/<repositorio>/`), as rotas usam `HashRouter` e o workflow copia `index.html` para `404.html`. Repositório: `controle-despesas-auxilio-saude`.
 
 **D-011 — Cadastro sem confirmação por e-mail (decisão do responsável, 30/11/2026).** Substitui o item 2 do pedido original. O cadastro pede nome, e-mail, senha, confirmação da senha e o consentimento LGPD, e a conta fica ativa na hora: não há código de 6 dígitos nem tela "Confirme seu e-mail". O usuário entra direto no app e vê o assistente de primeiro uso. No Supabase: `[auth.email] enable_confirmations = false`. Continuam valendo as regras da senha (mínimo de 8 caracteres, com letra e número, e indicador de força), o limite de tentativas de login, as mensagens que não revelam se um e-mail está cadastrado, a renovação automática da sessão e o "Sair". **Consequência:** o app não verifica se o e-mail pertence a quem se cadastrou. Um e-mail digitado errado impede a recuperação da senha.
 
@@ -33,3 +33,29 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 **D-012 — Anexos.** O pedido fala em Storage (seção 1) e em "arquivos guardados localmente" (seção 3). O app faz as duas coisas: guarda o anexo no IndexedDB (Dexie) para uso offline e sincroniza com o bucket privado `anexos/<user_id>/...` quando há conexão.
 
 **D-013 — IRPF.** Nenhum código da Receita é fixado. Os códigos ficam em `src/domain/irpf.ts` como tabela configurável, com o aviso de conferência e a marcação "verificar" nos casos duvidosos.
+
+## Etapas 2 a 9
+
+**D-014 — Limite do mês com troca no meio do mês.** Cada mês usa o limite de maior data de início já em vigor no **último dia** do mês (IN 334/2026, art. 10, §§ 1º e 2º). Um ato que comece em 06/04 vale para abril inteiro. Antes do primeiro limite cadastrado, o limite é zero e o app avisa. **[REVISAR]** se preferir a regra "vigente no 1º dia do mês".
+
+**D-015 — Limite adicional do bimestre.** O adicional (art. 10, §§ 4º a 7º) é tratado como um saldo único por ano. Ele cobre só o excedente de novembro e depois o de dezembro, sem alterar o limite mensal (§ 7º). A IN não detalha como o adicional se distribui entre os meses e condiciona o uso a "despesas homologadas até a data fixada" (§ 6º), uma data que não consta nas fontes. **[REVISAR]** se houver ato com outra regra.
+
+**D-016 — Templates de e-mail exigem SMTP próprio.** No plano gratuito, o Supabase recusa templates personalizados com o SMTP padrão. Os templates em português estão prontos em `supabase/templates/`, mas desativados no `config.jsonc` até o SMTP ser configurado (README, passo 2.3). Até lá, a recuperação de senha chega com o **link** padrão, e o app trata os dois casos: código digitado e link (PKCE + evento `PASSWORD_RECOVERY`).
+
+**D-017 — Permissões explícitas no Postgres.** O projeto Supabase novo não concede privilégios automáticos às tabelas. As migrations concedem `authenticated` (filtrado pela RLS) e `service_role` (testes/admin). `anon` não tem acesso a nenhuma tabela.
+
+**D-018 — Sincronização offline.** O Dexie guarda um banco por usuário, apagado no "Sair". As alterações ficam marcadas (`_dirty`) e sobem por upsert. O pull usa `updated_at`, definido pelo servidor. Em conflito, a alteração local pendente vence até ser enviada. A exclusão é lógica (`deleted`), para sincronizar entre aparelhos.
+
+**D-019 — Classificação e "não consta".** A busca usa MiniSearch com radical de 5 letras e peso por fonte (IN > FAQ/Matriz > guias > resumo). A resposta só "consta" se algum trecho bem colocado contém pelo menos 2/3 dos termos principais da pergunta. Termos genéricos do tema ("reembolso", "auxílio"…) não contam.
+
+**D-020 — Dedutibilidade do IRPF.** Todas as categorias começam como "verificar" e sem código, porque as fontes não tratam de IRPF. Medicamentos, atividade física e óculos levam a observação "dedutibilidade duvidosa", como o pedido indica.
+
+**D-021 — Recuperação de senha nos testes E2E.** Sem Docker não há Inbucket local. O teste intercepta o envio do e-mail e obtém o código com `auth.admin.generateLink`, que equivale a ler o código no e-mail.
+
+**D-022 — Modo IA.** Usa o SDK oficial `@anthropic-ai/sdk` no navegador, com a chave do usuário e o modelo padrão `claude-opus-5-5`, configurável. Liga o fallback de recusa do lado do servidor (`fallbacks: "default"`) e esforço `low`. O prompt de sistema obriga a responder só com os trechos, citar a fonte e dizer "Não consta nos documentos carregados.".
+
+**D-023 — Desempenho.** Todas as telas são carregadas sob demanda, e o banco local e a sincronização só depois do login. O pacote inicial ficou em cerca de 150 KB gzip. Lighthouse no celular: desempenho 92, acessibilidade 100, boas práticas 100.
+
+**D-024 — Capacitor/Tauri não feitos.** É a etapa opcional. O PWA cobre a instalação no Android, no iPhone e no computador.
+
+**D-025 — Dependências de build com alertas moderados.** O `npm audit` aponta alertas moderados em dependências de build do `vite-plugin-pwa` (workbox/minimatch). Eles não vão para o site publicado, e a correção sugerida rebaixaria o plugin para uma versão incompatível.

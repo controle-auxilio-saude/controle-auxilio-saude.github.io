@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { AVISO_LIMITE_PADRAO } from '@/domain/limites'
 import { NOME_APP } from '@/domain/avisos'
 import { usePerfil, useTitular } from '@/data/repositorio'
-import { marcarOnboardingConcluido } from '../auth/AuthProvider'
+import { marcarOnboardingConcluido } from '@/data/perfil'
 import { FormTitular, ListaDependentes } from '../config/Beneficiarios'
 
 /** Assistente de primeiro uso: perfil do titular e dependentes. Tudo opcional, pode pular. */

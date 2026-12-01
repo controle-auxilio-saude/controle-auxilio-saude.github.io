@@ -1,8 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { abrirBanco, apagarBancoLocal, banco } from '@/data/db'
-import { garantirPadroes } from '@/data/repositorio'
-import { iniciarSyncAutomatico, sincronizar } from '@/data/sync'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 
 interface AuthCtx {
@@ -16,14 +13,14 @@ interface AuthCtx {
 
 const Ctx = createContext<AuthCtx>({ sessao: null, carregando: true, recuperacao: false, limparRecuperacao: () => {}, sair: async () => {} })
 
+/**
+ * Só a sessão do Supabase Auth. O banco local (Dexie) e a sincronização ficam em
+ * AppAutenticado, carregado depois do login (a tela de entrada abre mais rápido).
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessao, setSessao] = useState<Session | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [recuperacao, setRecuperacao] = useState(false)
-  const pararSync = useRef<(() => void) | null>(null)
-  const usuario = sessao?.user.id
-  // abre o banco local já no render (idempotente), antes de as telas consultarem o Dexie
-  if (usuario) abrirBanco(usuario)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -37,25 +34,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  // Abre o banco local do usuário e liga a sincronização
-  useEffect(() => {
-    if (!usuario) return
-    void supabase.from('perfis').select('*').maybeSingle().then(({ data }) => data && banco().perfil.put(data))
-    void garantirPadroes().then(() => sincronizar())
-    pararSync.current = iniciarSyncAutomatico()
-    return () => {
-      pararSync.current?.()
-      pararSync.current = null
-    }
-  }, [usuario])
-
   const sair = async (motivo?: string) => {
+    const [{ sincronizar, pararSyncAutomatico }, { apagarBancoLocal }] = await Promise.all([import('@/data/sync'), import('@/data/db')])
     try {
       await sincronizar()
     } catch {
       /* segue para o logout mesmo offline */
     }
-    pararSync.current?.()
+    pararSyncAutomatico()
     await supabase.auth.signOut({ scope: 'local' })
     await apagarBancoLocal()
     if (motivo) sessionStorage.setItem('motivoSaida', motivo)
@@ -69,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export const useAuth = () => useContext(Ctx)
 
 /** Encerra a sessão após inatividade (padrão 30 min; configurável). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useInatividade(minutos: number) {
   const { sessao, sair } = useAuth()
   useEffect(() => {
@@ -86,16 +73,4 @@ export function useInatividade(minutos: number) {
       eventos.forEach((e) => window.removeEventListener(e, reiniciar))
     }
   }, [sessao, minutos, sair])
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export async function marcarOnboardingConcluido() {
-  const { data: u } = await supabase.auth.getUser()
-  const id = u.user?.id
-  if (!id) return
-  // marca localmente primeiro (funciona offline) e depois no servidor
-  const local = await banco().perfil.get(id)
-  if (local) await banco().perfil.put({ ...local, onboarding_concluido: true })
-  const { data } = await supabase.from('perfis').update({ onboarding_concluido: true }).eq('id', id).select().maybeSingle()
-  if (data) await banco().perfil.put(data)
 }

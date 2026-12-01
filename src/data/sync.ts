@@ -152,14 +152,23 @@ export async function obterArquivo(anexoId: string): Promise<Blob | null> {
   return data
 }
 
+let pararAtual: (() => void) | null = null
+export function pararSyncAutomatico() {
+  pararAtual?.()
+  pararAtual = null
+}
+
 export function iniciarSyncAutomatico(): () => void {
+  pararSyncAutomatico()
   const online = () => agendarSync(100)
   window.addEventListener('online', online)
   window.addEventListener('offline', () => mudar('offline'))
   const intervalo = setInterval(() => agendarSync(0), 60_000)
   agendarSync(0)
-  return () => {
+  pararAtual = () => {
     window.removeEventListener('online', online)
     clearInterval(intervalo)
+    if (timer) clearTimeout(timer)
   }
+  return pararSyncAutomatico
 }

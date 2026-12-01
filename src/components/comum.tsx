@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
 import { AVISO_INDEPENDENTE } from '@/domain/avisos'
 import { formatarBRL, lerValor } from '@/domain/dinheiro'
 import { cn } from '@/lib/utils'
@@ -125,15 +124,7 @@ export function Vazio({ titulo, children }: { titulo: string; children?: ReactNo
   )
 }
 
-export function Carregando({ linhas = 3 }: { linhas?: number }) {
-  return (
-    <div className="space-y-3" aria-busy="true" aria-label="Carregando">
-      {Array.from({ length: linhas }, (_, i) => (
-        <Skeleton key={i} className="h-20 w-full rounded-xl" />
-      ))}
-    </div>
-  )
-}
+export { Carregando } from './Carregando'
 
 export function Rodape({ className }: { className?: string }) {
   return <footer className={cn('px-4 py-4 text-center text-xs leading-relaxed text-muted-foreground', className)}>{AVISO_INDEPENDENTE}</footer>
