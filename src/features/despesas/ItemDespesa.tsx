@@ -76,7 +76,7 @@ export function ItemDespesa({ d, dependentes, selecionavel, selecionado, aoSelec
             navegar(`/despesa/${d.id}`)
           }}
         >
-          <p className="truncate font-medium">{d.prestador_nome || getCategoria(d.categoria).nome}</p>
+          <p className="truncate font-medium">{d.prestador_nome || d.observacoes?.split(' — ')[0] || getCategoria(d.categoria).nome}</p>
           <p className="truncate text-xs text-muted-foreground">
             {formatarData(d.data_despesa)} · {benef ?? 'Dependente'} · {getCategoria(d.categoria).nome}
           </p>
