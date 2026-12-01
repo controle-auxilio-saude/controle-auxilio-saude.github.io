@@ -28,13 +28,16 @@ jobs:
         run: npm run lint
       - name: Testes unitários
         run: npm test
+      - name: Caminho base do site
+        # repositório <nome>.github.io publica na raiz; os demais em /<repositorio>/
+        run: |
+          if [[ "${{ github.event.repository.name }}" == *.github.io ]]; then echo "VITE_BASE=/" >> "$GITHUB_ENV"; else echo "VITE_BASE=/${{ github.event.repository.name }}/" >> "$GITHUB_ENV"; fi
       - name: Build
         run: npm run build
         env:
           # Variáveis públicas (anon/publishable). A service_role NUNCA vai para o front-end.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_BASE: /${{ github.event.repository.name }}/
       - name: 404.html para as rotas do Pages
         run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
