@@ -17,7 +17,7 @@ export async function criarUsuario(nome = 'Pessoa Teste') {
 }
 
 export async function entrar(page: Page, email: string, senha = SENHA) {
-  await page.goto('/#/entrar')
+  await page.goto('./#/entrar')
   await page.getByLabel('E-mail').fill(email)
   await page.getByLabel('Senha', { exact: true }).fill(senha)
   await page.getByRole('button', { name: 'Entrar' }).click()

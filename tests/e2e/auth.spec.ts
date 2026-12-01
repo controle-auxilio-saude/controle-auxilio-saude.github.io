@@ -7,7 +7,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   const email = emailTeste('cadastro')
 
   // Cadastro: só nome, e-mail, senha + confirmação e consentimento
-  await page.goto('/')
+  await page.goto('./')
   await expect(page).toHaveURL(/#\/entrar/)
   await page.getByRole('link', { name: 'Criar conta' }).click()
   await expect(page.getByText('Aplicativo independente, sem vínculo com a Polícia Federal').first()).toBeVisible()
@@ -28,7 +28,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   await semRolagemHorizontal(page)
 
   // Sair
-  await page.goto('/#/mais/perfil')
+  await page.goto('./#/mais/perfil')
   await page.getByRole('button', { name: 'Sair' }).click()
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
 
@@ -55,7 +55,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
 
   // Login com a nova senha
-  await page.goto('/#/mais/perfil')
+  await page.goto('./#/mais/perfil')
   await page.getByRole('button', { name: 'Sair' }).click()
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
   // a tela de login pode remontar logo após o "Sair"; repete até o login concluir

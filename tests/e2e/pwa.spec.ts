@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('PWA: manifest completo, ícones próprios e service worker ativo', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('./')
   const href = await page.locator('link[rel="manifest"]').getAttribute('href')
   expect(href).toBeTruthy()
   const manifest = await (await request.get(href!)).json()

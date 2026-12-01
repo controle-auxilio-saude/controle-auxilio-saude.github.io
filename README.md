@@ -35,7 +35,7 @@ Comandos úteis:
 | `npm run dev` | App em modo de desenvolvimento |
 | `npm test` | Testes das regras de negócio (Vitest) |
 | `npm run test:rls` | Testa no Supabase real se um usuário enxerga dados de outro (precisa do `.env.test`) |
-| `npm run e2e` | Testes de ponta a ponta (Playwright) em celular, tablet e computador |
+| `npm run e2e` | Testes de ponta a ponta (Playwright) em celular, tablet e computador. Com `E2E_BASE_URL=https://…` rodam contra o site publicado |
 | `npm run build` | Gera o site final em `dist/` |
 | `npm run indice` | Regera o índice de busca das normas (roda sozinho antes de `dev`, `build` e `test`) |
 
