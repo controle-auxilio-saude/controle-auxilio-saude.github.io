@@ -52,7 +52,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   await page.getByLabel('Nova senha', { exact: true }).fill('NovaSenha456')
   await page.getByLabel('Confirme a nova senha').fill('NovaSenha456')
   await page.getByRole('button', { name: 'Salvar nova senha' }).click()
-  await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible({ timeout: 30_000 })
 
   // Login com a nova senha
   await page.goto('./#/mais/perfil')

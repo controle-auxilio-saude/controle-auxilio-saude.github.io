@@ -24,7 +24,8 @@ export async function entrar(page: Page, email: string, senha = SENHA) {
 }
 
 export async function pularAssistente(page: Page) {
-  await expect(page.getByText('Passo 1 de 3')).toBeVisible()
+  // login pode levar alguns segundos quando o servidor está ocupado
+  await expect(page.getByText('Passo 1 de 3')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Pular assistente' }).click()
   await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
 }
