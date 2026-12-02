@@ -1,4 +1,4 @@
-import { BarChart3, CircleHelp, CloudOff, Home, LoaderCircle, Menu, Plus, ReceiptText } from 'lucide-react'
+import { BarChart3, CircleHelp, CloudOff, HandCoins, Home, LoaderCircle, Menu, Plus, ReceiptText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Logo, Rodape } from '@/components/comum'
@@ -11,6 +11,7 @@ import { useInatividade } from '../auth/AuthProvider'
 const ITENS = [
   { para: '/', rotulo: 'Início', icone: Home, fim: true },
   { para: '/lancar', rotulo: 'Lançar', icone: ReceiptText },
+  { para: '/recebimentos', rotulo: 'Recebidos', icone: HandCoins },
   { para: '/graficos', rotulo: 'Gráficos', icone: BarChart3 },
   { para: '/duvidas', rotulo: 'Dúvidas', icone: CircleHelp },
   { para: '/mais', rotulo: 'Mais', icone: Menu },
@@ -92,9 +93,9 @@ export function AppShell() {
       )}
 
       {/* Barra inferior (celular e tablet) */}
-      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {ITENS.map(({ para, rotulo, icone: Icone, fim }) => (
-          <NavLink key={para} to={para} end={fim} className={({ isActive }) => cn('flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground', isActive && 'text-primary')}>
+          <NavLink key={para} to={para} end={fim} className={({ isActive }) => cn('flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-medium text-muted-foreground sm:text-xs', isActive && 'text-primary')}>
             <Icone className="size-6" aria-hidden />
             {rotulo}
           </NavLink>

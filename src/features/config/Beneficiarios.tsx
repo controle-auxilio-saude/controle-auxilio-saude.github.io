@@ -7,7 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { formatarData, hojeISO, idadeEm } from '@/domain/datas'
 import { SITUACOES_TITULAR, TIPOS_DEPENDENTE, validarDependente } from '@/domain/dependentes'
-import type { Dependente, SituacaoTitular, Titular, TipoDependente } from '@/domain/tipos'
+import type { Dependente, Parentesco, SituacaoTitular, Titular, TipoDependente } from '@/domain/tipos'
+import { PARENTESCOS, ROTULO_PARENTESCO } from '@/domain/parentesco'
 import { excluir, restaurar, salvar, useDependentes, useTitular } from '@/data/repositorio'
 import { usuarioDoBanco } from '@/data/db'
 import { Select } from '../despesas/FormDespesa'
@@ -67,6 +68,17 @@ function FormDependente({ inicial, situacao, aoFechar }: { inicial: Dependente; 
       }}
     >
       <Campo rotulo="Nome">{(id) => <Input id={id} value={d.nome} onChange={(e) => setD({ ...d, nome: e.target.value })} required />}</Campo>
+      <Campo rotulo="Parentesco" ajuda="Usado na pergunta &quot;De quem é?&quot; ao lançar.">
+        {(id) => (
+          <Select id={id} value={d.parentesco ?? 'outro'} onChange={(e) => {
+            const p = e.target.value as Parentesco
+            const def = PARENTESCOS.find((x) => x.id === p)
+            setD({ ...d, parentesco: p, tipo: def?.tipo ?? d.tipo })
+          }}>
+            {Object.entries(ROTULO_PARENTESCO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        )}
+      </Campo>
       <Campo rotulo="Tipo" ajuda={TIPOS_DEPENDENTE[d.tipo].ref}>
         {(id) => (
           <Select id={id} value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value as TipoDependente })}>
@@ -110,7 +122,7 @@ export function ListaDependentes() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{d.nome}</p>
                   <p className="text-xs text-muted-foreground">
-                    {TIPOS_DEPENDENTE[d.tipo].rotulo}
+                    {d.parentesco && d.parentesco !== 'outro' ? `${ROTULO_PARENTESCO[d.parentesco]} · ` : ''}{TIPOS_DEPENDENTE[d.tipo].rotulo}
                     {d.data_nascimento && ` · ${formatarData(d.data_nascimento)} (${idadeEm(d.data_nascimento, hojeISO())} anos)`}
                   </p>
                   {avisos.filter((a) => a.nivel === 'erro').map((a, i) => <p key={i} className="text-xs text-destructive">{a.texto}</p>)}

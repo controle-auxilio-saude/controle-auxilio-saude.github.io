@@ -29,8 +29,12 @@ export type TipoDependente =
   | 'ascendente_1grau'
   | 'tutela_curatela_guarda'
 
+/** Parentesco para a escolha rápida "De quem é?" (o enquadramento legal fica em `tipo`). */
+export type Parentesco = 'filho' | 'filha' | 'esposa' | 'mae' | 'pai' | 'outro'
+
 export interface Dependente extends Linha {
   nome: string
+  parentesco?: Parentesco | null
   cpf: string | null
   data_nascimento: string | null
   tipo: TipoDependente

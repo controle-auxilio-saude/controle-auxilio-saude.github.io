@@ -9,9 +9,11 @@ import { competenciaDe, hojeISO, nomeCompetencia } from '@/domain/datas'
 import { formatarBRL } from '@/domain/dinheiro'
 import { novaDespesa } from '@/domain/fabrica'
 import type { Despesa } from '@/domain/tipos'
-import { anexarArquivo, salvar, useDependentes } from '@/data/repositorio'
+import { anexarArquivo, resolverBeneficiario, salvar } from '@/data/repositorio'
+import type { ValorBeneficiario } from '@/domain/parentesco'
+import { BotoesBeneficiario } from './SeletorBeneficiario'
 import { usuarioDoBanco } from '@/data/db'
-import { FormDespesa, Select } from './FormDespesa'
+import { FormDespesa } from './FormDespesa'
 import { ICONES, CORES } from './IconeCategoria'
 
 /**
@@ -22,16 +24,15 @@ export function Lancar() {
   const [params] = useSearchParams()
   const comp = params.get('comp')
   const navegar = useNavigate()
-  const dependentes = useDependentes()
   const dataPadrao = comp && comp !== competenciaDe(hojeISO()) ? `${comp}-01` : hojeISO()
   const [etapa, setEtapa] = useState<1 | 2 | 3>(1)
   const [valor, setValor] = useState<number | null>(null)
   const [categoria, setCategoria] = useState<CategoriaId | null>(null)
   const [data, setData] = useState(dataPadrao)
-  const [beneficiario, setBeneficiario] = useState('')
+  const [beneficiario, setBeneficiario] = useState<ValorBeneficiario>('titular')
   const [detalhes, setDetalhes] = useState<Despesa | null>(null)
 
-  const montar = () =>
+  const montar = async () =>
     novaDespesa({
       user_id: usuarioDoBanco(),
       valor_pago: valor ?? 0,
@@ -39,7 +40,7 @@ export function Lancar() {
       subcategoria: categoria ? (subcategoriasDa(categoria)[0]?.id ?? null) : null,
       data_despesa: data,
       competencia: comp ?? competenciaDe(data),
-      beneficiario_id: beneficiario || null,
+      beneficiario_id: await resolverBeneficiario(beneficiario),
     })
 
   async function gravar(d: Despesa, arquivos: File[] = []) {
@@ -94,20 +95,14 @@ export function Lancar() {
         )}
 
         {etapa === 3 && (
-          <form onSubmit={(e) => { e.preventDefault(); void gravar(montar()) }} className="grid gap-4">
+          <form onSubmit={async (e) => { e.preventDefault(); await gravar(await montar()) }} className="grid gap-4">
             <Campo rotulo="Data da despesa" ajuda="Padrão: hoje.">{(id) => <Input id={id} type="date" value={data} onChange={(e) => setData(e.target.value)} required />}</Campo>
-            {dependentes.length > 0 && (
-              <Campo rotulo="Para quem?">
-                {(id) => (
-                  <Select id={id} value={beneficiario} onChange={(e) => setBeneficiario(e.target.value)}>
-                    <option value="">Titular</option>
-                    {dependentes.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
-                  </Select>
-                )}
-              </Campo>
-            )}
+            <div className="grid gap-1.5">
+              <span className="text-sm font-medium" id="de-quem">De quem é?</span>
+              <BotoesBeneficiario valor={beneficiario} aoMudar={setBeneficiario} />
+            </div>
             <Button type="submit" size="lg">Salvar {formatarBRL(valor)}</Button>
-            <Button type="button" variant="outline" onClick={() => setDetalhes(montar())}>Mais detalhes (prestador, documentos, anexos)</Button>
+            <Button type="button" variant="outline" onClick={async () => setDetalhes(await montar())}>Mais detalhes (prestador, documentos, anexos)</Button>
             <Button type="button" variant="ghost" onClick={() => setEtapa(2)}>Voltar</Button>
           </form>
         )}

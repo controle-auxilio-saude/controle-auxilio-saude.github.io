@@ -96,3 +96,18 @@ export async function garantirPadroes(): Promise<void> {
     await salvar('titulares', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [] } satisfies Titular & { _padrao?: number })
   }
 }
+
+/**
+ * Converte a escolha "De quem é?" no id do beneficiário. Se for um parentesco ainda não cadastrado,
+ * cria o dependente (uma única vez: se já existir um com esse parentesco, reaproveita).
+ */
+export async function resolverBeneficiario(valor: import('@/domain/parentesco').ValorBeneficiario): Promise<string | null> {
+  if (valor === 'titular') return null
+  if (valor.startsWith('dep:')) return valor.slice(4)
+  const parentesco = valor.slice(5) as Exclude<import('@/domain/tipos').Parentesco, 'outro'>
+  const existente = (await banco().dependentes.toArray()).find((d) => !d.deleted && d.parentesco === parentesco)
+  if (existente) return existente.id
+  const { dependenteDoParentesco } = await import('@/domain/parentesco')
+  const novo = await salvar('dependentes', dependenteDoParentesco(parentesco, usuarioDoBanco()))
+  return novo.id
+}

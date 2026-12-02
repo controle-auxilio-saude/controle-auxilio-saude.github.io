@@ -10,7 +10,9 @@ import { competenciaDe, hojeISO, nomeCompetencia } from '@/domain/datas'
 import { somar } from '@/domain/dinheiro'
 import { novaDespesa } from '@/domain/fabrica'
 import { gerarObservacao } from '@/domain/observacao'
-import { salvarVarios, useDependentes } from '@/data/repositorio'
+import { resolverBeneficiario, salvarVarios } from '@/data/repositorio'
+import type { ValorBeneficiario } from '@/domain/parentesco'
+import { SelectBeneficiario } from './SeletorBeneficiario'
 import { usuarioDoBanco } from '@/data/db'
 import { Select } from './FormDespesa'
 
@@ -24,19 +26,18 @@ export default function Lote() {
   const [params] = useSearchParams()
   const comp = params.get('comp') ?? competenciaDe(hojeISO())
   const navegar = useNavigate()
-  const dependentes = useDependentes()
   const [categoria, setCategoria] = useState<CategoriaId>('fisioterapia')
   const [subcategoria, setSub] = useState(subcategoriasDa('fisioterapia')[0].id)
   const [prestador, setPrestador] = useState('')
   const [doc, setDoc] = useState('')
-  const [benef, setBenef] = useState('')
+  const [benef, setBenef] = useState<ValorBeneficiario>('titular')
   const [linhas, setLinhas] = useState<Linha[]>([{ data: `${comp}-01`, valor: null, doc: '' }])
   const [chave, setChave] = useState(0)
 
-  const montar = () => {
+  const montar = (beneficiarioId: string | null = null) => {
     const lote = crypto.randomUUID()
     const uid = usuarioDoBanco()
-    return linhas.filter((l) => l.valor).map((l) => novaDespesa({ user_id: uid, data_despesa: l.data, competencia: comp, valor_pago: l.valor!, numero_documento: l.doc || null, categoria, subcategoria, prestador_nome: prestador || null, prestador_doc: doc || null, beneficiario_id: benef || null, lote_id: lote }))
+    return linhas.filter((l) => l.valor).map((l) => novaDespesa({ user_id: uid, data_despesa: l.data, competencia: comp, valor_pago: l.valor!, numero_documento: l.doc || null, categoria, subcategoria, prestador_nome: prestador || null, prestador_doc: doc || null, beneficiario_id: beneficiarioId, lote_id: lote }))
   }
 
   return (
@@ -48,7 +49,7 @@ export default function Lote() {
           <Campo rotulo="Tipo (linha da Matriz)">{(id) => <Select id={id} value={subcategoria} onChange={(e) => setSub(e.target.value)}>{subcategoriasDa(categoria).map((s) => <option key={s.id} value={s.id}>{s.despesa}</option>)}</Select>}</Campo>
           <Campo rotulo="Prestador">{(id) => <Input id={id} value={prestador} onChange={(e) => setPrestador(e.target.value)} />}</Campo>
           <Campo rotulo="CPF/CNPJ">{(id) => <Input id={id} inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} />}</Campo>
-          <Campo rotulo="Beneficiário">{(id) => <Select id={id} value={benef} onChange={(e) => setBenef(e.target.value)}><option value="">Titular</option>{dependentes.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</Select>}</Campo>
+          <Campo rotulo="De quem é?">{(id) => <SelectBeneficiario id={id} valor={benef} aoMudar={setBenef} />}</Campo>
         </div>
 
         <ul className="grid gap-2" key={chave}>
@@ -66,7 +67,7 @@ export default function Lote() {
         <Aviso fonte="Guia Ilustrado — Despesa única × despesas em lote">No portal, no lote, informe a data e o nº do documento mais recentes, o valor total e detalhe cada documento no campo Observação.</Aviso>
         <div className="flex flex-wrap gap-2">
           <Button size="lg" className="flex-1" disabled={!linhas.some((l) => l.valor)} onClick={async () => {
-            const ds = montar()
+            const ds = montar(await resolverBeneficiario(benef))
             await salvarVarios('despesas', ds)
             toast.success(`${ds.length} despesas lançadas.`)
             navegar(`/mes/${comp}`)

@@ -70,3 +70,5 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 5. Em conflito de edição do mesmo registro em dois aparelhos, vale a última alteração enviada.
 6. Todas as telas são pré-carregadas após o login e o service worker controla o app já no primeiro acesso, então o app funciona sem internet. Se uma tela não carregar, aparece "Recarregar" em vez de tela em branco.
 O teste E2E "mesma conta em dois aparelhos" reproduz o caso e falhava na versão anterior.
+
+**D-028 — "De quem é?" e Recebidos na navegação (pedido do responsável).** O item "Recebidos" fica na navegação principal logo depois de "Lançar" (barra inferior no celular, menu lateral no computador). Ao lançar, a escolha do beneficiário tem sempre Titular, Filho, Filha, Esposa, Mãe e Pai. Escolher um parentesco ainda não cadastrado cria o dependente com o tipo legal correspondente (IN 334/2026, art. 5º, II: filho/filha → alínea c; esposa → alínea a; mãe/pai → alínea e). As escolhas seguintes reaproveitam esse dependente. O parentesco fica numa coluna própria (`dependentes.parentesco`), separada do enquadramento legal (`tipo`).

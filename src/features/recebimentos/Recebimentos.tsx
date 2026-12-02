@@ -58,7 +58,7 @@ export default function Recebimentos() {
 
   return (
     <>
-      <Cabecalho titulo="Valores recebidos" subtitulo="Registre o que você recebeu do auxílio-saúde: valor, data e forma." voltar="/mais" acoes={<Button onClick={() => setEditando(novo())}><Plus aria-hidden /> Novo</Button>} />
+      <Cabecalho titulo="Valores recebidos" subtitulo="Registre o que você recebeu do auxílio-saúde: valor, data e forma." acoes={<Button onClick={() => setEditando(novo())}><Plus aria-hidden /> Novo</Button>} />
 
       <div className="mb-4 flex items-center gap-2">
         <label htmlFor="ano-receb" className="text-sm">Ano</label>

@@ -88,7 +88,8 @@ function Rotas() {
         <Route path="duvidas" element={<Carregar><Duvidas /></Carregar>} />
         <Route path="duvidas/doc/:doc" element={<Carregar><Documento /></Carregar>} />
         <Route path="mais" element={<Carregar><Mais /></Carregar>} />
-        <Route path="mais/recebimentos" element={<Carregar><Recebimentos /></Carregar>} />
+        <Route path="recebimentos" element={<Carregar><Recebimentos /></Carregar>} />
+        <Route path="mais/recebimentos" element={<Navigate to="/recebimentos" replace />} />
         <Route path="mais/glosas" element={<Carregar><Glosas /></Carregar>} />
         <Route path="mais/importar" element={<Carregar><Importacao /></Carregar>} />
         <Route path="mais/exportar" element={<Carregar><Exportacoes /></Carregar>} />

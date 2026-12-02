@@ -1,4 +1,4 @@
-import { ChevronRight, FileDown, FileUp, Gavel, HandCoins, Settings, Smartphone, UserRound, Users } from 'lucide-react'
+import { ChevronRight, FileDown, FileUp, Gavel, Settings, Smartphone, UserRound, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -9,7 +9,6 @@ import { Cabecalho } from '@/components/comum'
 import { NOME_APP } from '@/domain/avisos'
 
 const ITENS = [
-  { para: '/mais/recebimentos', rotulo: 'Valores recebidos', desc: 'Valor, data e forma (contracheque, TED, ordem bancária)', icone: HandCoins },
   { para: '/mais/beneficiarios', rotulo: 'Titular e dependentes', desc: 'Situação, matrícula, renúncia ao per capita e dependentes', icone: Users },
   { para: '/mais/importar', rotulo: 'Importar planilha ou Word', desc: 'Excel, CSV ou .docx, com classificação automática', icone: FileUp },
   { para: '/mais/exportar', rotulo: 'Exportações e relatório de IR', desc: 'Excel, PDF, Word, CSV e ZIP de comprovantes', icone: FileDown },

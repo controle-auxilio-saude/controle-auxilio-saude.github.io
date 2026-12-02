@@ -15,7 +15,9 @@ import { gerarObservacao } from '@/domain/observacao'
 import { GLOSA_DESCRICAO, ORDEM_STATUS, STATUS } from '@/domain/status'
 import type { Despesa, StatusDespesa } from '@/domain/tipos'
 import { validarDespesa } from '@/domain/validacoes'
-import { useConfig, useDependentes, useDespesas, useTitular } from '@/data/repositorio'
+import { resolverBeneficiario, useConfig, useDependentes, useDespesas, useTitular } from '@/data/repositorio'
+import { valorDoBeneficiario, type ValorBeneficiario } from '@/domain/parentesco'
+import { SelectBeneficiario } from './SeletorBeneficiario'
 import { cn } from '@/lib/utils'
 import { AnexosPendentes, AnexosSalvos } from './Anexos'
 
@@ -43,6 +45,7 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
   const [d, setD] = useState<Despesa>(inicial)
   const [arquivos, setArquivos] = useState<File[]>([])
   const [salvando, setSalvando] = useState(false)
+  const [benef, setBenef] = useState<ValorBeneficiario>(valorDoBeneficiario(inicial.beneficiario_id))
   const dependentes = useDependentes()
   const titular = useTitular()
   const config = useConfig()
@@ -57,7 +60,7 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
     e.preventDefault()
     if (!d.valor_pago || d.valor_pago <= 0) return toast.error('Informe o valor pago.')
     setSalvando(true)
-    await aoSalvar(d, arquivos)
+    await aoSalvar({ ...d, beneficiario_id: await resolverBeneficiario(benef) }, arquivos)
     setSalvando(false)
   }
 
@@ -74,13 +77,8 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
           <Campo rotulo="Valor pago">{(id) => <CampoMoeda key={d.exterior ? `ext-${d.valor_pago}` : 'brl'} id={id} valor={d.valor_pago || null} aoMudar={(v) => up({ valor_pago: v ?? 0 })} />}</Campo>
           <Campo rotulo="Data da despesa">{(id) => <Input id={id} type="date" value={d.data_despesa} onChange={(e) => up({ data_despesa: e.target.value, competencia: competenciaDe(e.target.value || d.data_despesa) })} required />}</Campo>
           <Campo rotulo="Competência (mês do pagamento)" ajuda="Parcelas: cada uma entra no mês em que foi paga (FAQ, pagamento parcelado).">{(id) => <Input id={id} type="month" value={d.competencia} onChange={(e) => up({ competencia: e.target.value })} />}</Campo>
-          <Campo rotulo="Beneficiário">
-            {(id) => (
-              <Select id={id} value={d.beneficiario_id ?? ''} onChange={(e) => up({ beneficiario_id: e.target.value || null })}>
-                <option value="">Titular</option>
-                {dependentes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
-              </Select>
-            )}
+          <Campo rotulo="De quem é?">
+            {(id) => <SelectBeneficiario id={id} valor={benef} aoMudar={(v) => { setBenef(v); up({ beneficiario_id: v.startsWith('dep:') ? v.slice(4) : null }) }} />}
           </Campo>
           <Campo rotulo="Categoria">
             {(id) => (

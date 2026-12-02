@@ -37,8 +37,12 @@ const abrirSecao = (page: Page, nome: string) => page.locator('summary', { hasTe
 
 test('valores recebidos: incluir, editar, excluir e desfazer', async ({ page }) => {
   await novoLogado(page)
-  await page.goto('./#/mais')
-  await page.getByRole('link', { name: /Valores recebidos/ }).click()
+  await page.goto('./#/')
+  // "Recebidos" fica na navegação, logo depois de "Lançar"
+  const nav = page.getByRole('navigation', { name: 'Principal' }).last()
+  await expect(nav.getByRole('link').nth(1)).toHaveText(/Lançar/)
+  await expect(nav.getByRole('link').nth(2)).toHaveText(/Recebidos/)
+  await nav.getByRole('link', { name: 'Recebidos' }).click()
   await expect(page.getByText(`Nenhum recebimento em ${ANO}`)).toBeVisible()
   await page.getByRole('button', { name: 'Novo' }).click()
   await page.getByLabel('Valor recebido').fill('130000')
@@ -187,7 +191,7 @@ test('dependentes: idade do filho e aviso', async ({ page }) => {
   await page.getByLabel('Quanto você pagou?').fill('5000')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByRole('button', { name: 'Vacinas', exact: true }).click()
-  await page.getByLabel('Para quem?').selectOption({ label: 'Filho Exemplo' })
+  await page.getByRole('radio', { name: 'Filho Exemplo' }).click()
   await page.getByRole('button', { name: /^Salvar R\$/ }).click()
   await expect(page.getByLabel('Despesas do mês')).toContainText('Filho Exemplo')
 })
@@ -301,7 +305,7 @@ test('mesma conta em dois aparelhos: o segundo vê tudo e não duplica configura
   // aparelho 1 (ex.: computador)
   const email = await novoLogado(page)
   await lancarRapido(page, '61234', 'Plano de saúde/odontológico', `${ANO}-04-05`)
-  await page.goto('./#/mais/recebimentos')
+  await page.goto('./#/recebimentos')
   await page.getByRole('button', { name: 'Novo' }).click()
   await page.getByLabel('Valor recebido').fill('50000')
   await page.getByRole('button', { name: 'Salvar recebimento' }).click()
@@ -335,4 +339,41 @@ test('mesma conta em dois aparelhos: o segundo vê tudo e não duplica configura
     expect((await cli.from(t).select('id').eq('user_id', uid).eq('deleted', false)).data, t).toHaveLength(1)
   }
   await ctx2.close()
+})
+
+test('"De quem é?": titular, filho, filha, esposa, mãe e pai, sem duplicar dependente', async ({ page }) => {
+  const email = await novoLogado(page)
+  await page.goto('./#/lancar')
+  await page.getByLabel('Quanto você pagou?').fill('8000')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('button', { name: 'Consultas', exact: true }).click()
+  const grupo = page.getByRole('radiogroup', { name: 'De quem é?' })
+  await expect(grupo.getByRole('radio')).toHaveText(['Titular', 'Filho', 'Filha', 'Esposa', 'Mãe', 'Pai'])
+  await expect(grupo.getByRole('radio', { name: 'Titular' })).toHaveAttribute('aria-checked', 'true')
+  await grupo.getByRole('radio', { name: 'Filha' }).click()
+  await page.getByRole('button', { name: /^Salvar R\$/ }).click()
+  await expect(page.getByLabel('Despesas do mês')).toContainText('Filha')
+
+  // segunda despesa para a mesma filha: reaproveita a dependente
+  await page.goto('./#/lancar')
+  await page.getByLabel('Quanto você pagou?').fill('5000')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('button', { name: 'Vacinas', exact: true }).click()
+  await page.getByRole('radiogroup', { name: 'De quem é?' }).getByRole('radio', { name: 'Filha' }).click()
+  await page.getByRole('button', { name: /^Salvar R\$/ }).click()
+  await expect(page.getByLabel('Despesas do mês').getByText(/Filha/)).toHaveCount(2)
+
+  // formulário completo: mesma lista
+  await page.getByLabel('Despesas do mês').getByRole('button', { name: /Consultas/ }).first().click()
+  await expect(page.getByLabel('De quem é?').locator('option')).toHaveText(['Titular', 'Filho', 'Filha', 'Esposa', 'Mãe', 'Pai'])
+  await expect(page.getByLabel('De quem é?')).toHaveValue(/^dep:/)
+
+  // no servidor: uma única dependente "Filha", tipo filho (IN 334/2026, art. 5º, II, c)
+  const cli = admin()
+  const { data: us } = await cli.auth.admin.listUsers({ perPage: 500 })
+  const uid = us.users.find((u) => u.email === email)!.id
+  await expect(async () => {
+    const { data } = await cli.from('dependentes').select('nome, parentesco, tipo').eq('user_id', uid)
+    expect(data).toEqual([{ nome: 'Filha', parentesco: 'filha', tipo: 'filho' }])
+  }).toPass({ timeout: 30_000 })
 })
