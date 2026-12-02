@@ -24,7 +24,7 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 
 ## Decisões antecipadas para as próximas etapas
 
-**D-010 — GitHub Pages.** O `base` do Vite vem da variável `VITE_BASE` (no workflow: `/<repositorio>/`), as rotas usam `HashRouter` e o workflow copia `index.html` para `404.html`. Repositório: `controle-despesas-auxilio-saude`.
+**D-010 — GitHub Pages.** O `base` do Vite vem da variável `VITE_BASE` (no workflow: `/<repositorio>/`), as rotas usam `HashRouter` e o workflow copia `index.html` para `404.html`. Repositório: `controle-auxilio-saude/controle-auxilio-saude.github.io` (organização própria, para o endereço não ter o nome da conta pessoal). Como o repositório se chama `<organização>.github.io`, o site fica na raiz: https://controle-auxilio-saude.github.io/ (o workflow usa `VITE_BASE=/`).
 
 **D-011 — Cadastro sem confirmação por e-mail (decisão do responsável, 30/11/2026).** Substitui o item 2 do pedido original. O cadastro pede nome, e-mail, senha, confirmação da senha e o consentimento LGPD, e a conta fica ativa na hora: não há código de 6 dígitos nem tela "Confirme seu e-mail". O usuário entra direto no app e vê o assistente de primeiro uso. No Supabase: `[auth.email] enable_confirmations = false`. Continuam valendo as regras da senha (mínimo de 8 caracteres, com letra e número, e indicador de força), o limite de tentativas de login, as mensagens que não revelam se um e-mail está cadastrado, a renovação automática da sessão e o "Sair". **Consequência:** o app não verifica se o e-mail pertence a quem se cadastrou. Um e-mail digitado errado impede a recuperação da senha.
 

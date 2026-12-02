@@ -1,5 +1,7 @@
 # Controle de Despesas do Auxílio Saúde
 
+> **Site:** https://controle-auxilio-saude.github.io/
+>
 > **Aplicativo independente, sem vínculo com a Polícia Federal ou com órgãos do Governo. Não substitui o portal oficial de reembolso. As informações têm como base normas públicas e devem ser conferidas nas fontes oficiais.**
 
 Aplicativo pessoal para o servidor controlar os gastos com saúde e os reembolsos do auxílio-saúde e para tirar dúvidas sobre o benefício. Ele funciona no celular e no computador, pode ser instalado como aplicativo e também funciona sem internet.
@@ -93,7 +95,7 @@ No teste de recuperação de senha, o envio do e-mail é interceptado e o códig
 3. **Cadastre os Secrets**: **Settings → Secrets and variables → Actions → New repository secret**:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (a chave publishable/anon)
-4. A cada `push` na branch `main`, o workflow `.github/workflows/deploy.yml` roda o lint, os testes e o build e publica o site em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`. O caminho base vem do nome do repositório, e as rotas usam `HashRouter` (`/#/…`), então funcionam no Pages.
+4. A cada `push` na branch `main`, o workflow `.github/workflows/deploy.yml` roda o lint, os testes e o build e publica o site em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`, ou na raiz `https://NOME.github.io/` se o repositório se chamar `NOME.github.io` (é o caso deste projeto, numa organização própria). O caminho base vem do nome do repositório, e as rotas usam `HashRouter` (`/#/…`), então funcionam no Pages.
 5. No Supabase, cadastre esse endereço como **Site URL** e **Redirect URL** (passo 2.2).
 6. O workflow `ci.yml` roda os testes em todo pull request. Para rodar também os testes de RLS e E2E no GitHub, crie a variável `RODAR_E2E=true` (aba *Variables*) e o secret `SUPABASE_SERVICE_ROLE_KEY`.
 
