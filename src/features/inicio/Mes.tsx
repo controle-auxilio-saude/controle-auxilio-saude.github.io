@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { anoDe, competencia, mesDe, nomeCompetencia } from '@/domain/datas'
-import { AVISO_EXCEDENTE, resumoAno } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, resumoAno } from '@/domain/limites'
 import { gerarObservacao } from '@/domain/observacao'
-import { useAdicionais, useDependentes, useDespesas, useLimites } from '@/data/repositorio'
+import { useAdicionais, useConfig, useDependentes, useDespesas, useLimites } from '@/data/repositorio'
 import { ItemDespesa } from '../despesas/ItemDespesa'
 
 const ROTULO_SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as const
@@ -26,6 +26,8 @@ export function Mes() {
   const limites = useLimites()
   const adicionais = useAdicionais()
   const dependentes = useDependentes()
+  const config = useConfig()
+  const acumularNoAno = Boolean(config?.preferencias?.excedenteAcumulaNoAno)
   const [selecao, setSelecao] = useState<Set<string>>(new Set())
   const [modoSelecao, setModoSelecao] = useState(false)
   const [obs, setObs] = useState<string | null>(null)
@@ -33,7 +35,7 @@ export function Mes() {
 
   const ano = anoDe(comp)
   const mes = mesDe(comp)
-  const m = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano).meses[mes - 1], [despesas, limites, adicionais, ano, mes])
+  const m = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno }).meses[mes - 1], [despesas, limites, adicionais, ano, mes, acumularNoAno])
   const doMes = useMemo(() => (despesas ?? []).filter((d) => d.competencia === comp).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa)), [despesas, comp])
 
   if (!/^\d{4}-\d{2}$/.test(comp)) return <Vazio titulo="Mês inválido" />
@@ -69,13 +71,14 @@ export function Mes() {
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
           <div><dt className="text-muted-foreground">Limite mensal vigente</dt><dd><Valor v={m.limite} /></dd></div>
           <div><dt className="text-muted-foreground">Reembolsável</dt><dd className="font-semibold text-primary"><Valor v={m.reembolsavel} /></dd></div>
-          <div><dt className="text-muted-foreground">Excedente</dt><dd><Valor v={m.excedente} /></dd></div>
+          {acumularNoAno && <div><dt className="text-muted-foreground">Saldo vindo dos meses anteriores</dt><dd><Valor v={m.saldoAnterior} /></dd></div>}
+          <div><dt className="text-muted-foreground">{acumularNoAno ? 'Saldo para o próximo mês' : 'Excedente'}</dt><dd><Valor v={m.excedente} /></dd></div>
           {m.adicionalUsado > 0 && <div><dt className="text-muted-foreground">Limite adicional usado</dt><dd><Valor v={m.adicionalUsado} /></dd></div>}
           <div><dt className="text-muted-foreground">Solicitado</dt><dd><Valor v={m.solicitado} /></dd></div>
           <div><dt className="text-muted-foreground">Reembolsado</dt><dd><Valor v={m.reembolsado} /></dd></div>
           <div><dt className="text-muted-foreground">Glosado</dt><dd><Valor v={m.glosado} /></dd></div>
         </dl>
-        {m.excedente > 0 && <div className="mt-3"><Aviso nivel="aviso">{AVISO_EXCEDENTE}</Aviso></div>}
+        {m.excedente > 0 && <div className="mt-3"><Aviso nivel="aviso">{acumularNoAno ? (m.mes === 12 ? `Saldo que sobra em dezembro não passa para o ano seguinte. ${AVISO_ACUMULA_NO_ANO}` : AVISO_ACUMULA_NO_ANO) : AVISO_EXCEDENTE}</Aviso></div>}
         {m.limite === 0 && <div className="mt-3"><Aviso>Não há limite cadastrado para este mês. Ajuste o histórico em Mais → Configurações.</Aviso></div>}
       </section>
 

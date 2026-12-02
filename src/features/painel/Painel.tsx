@@ -5,10 +5,10 @@ import { Aviso, Cabecalho, Carregando, Valor } from '@/components/comum'
 import { CATEGORIAS, type CategoriaId } from '@/domain/categorias'
 import { anoDe, MESES } from '@/domain/datas'
 import { formatarBRL } from '@/domain/dinheiro'
-import { AVISO_EXCEDENTE } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE } from '@/domain/limites'
 import { filtrar, porBeneficiario, porCategoria, porMes, porStatus, textoDestaque, topPrestadores, totais, type Filtros } from '@/domain/painel'
 import { ORDEM_STATUS, STATUS } from '@/domain/status'
-import { useDependentes, useDespesas, useLimites, usePerfil } from '@/data/repositorio'
+import { useConfig, useDependentes, useDespesas, useLimites, usePerfil } from '@/data/repositorio'
 import { Select } from '../despesas/FormDespesa'
 import { CORES } from '../despesas/IconeCategoria'
 
@@ -33,6 +33,7 @@ export default function Painel() {
   const dependentes = useDependentes()
   const limites = useLimites()
   const perfil = usePerfil()
+  const acumula = Boolean(useConfig()?.preferencias?.excedenteAcumulaNoAno)
   const navegar = useNavigate()
   const [f, setF] = useState<Filtros>({ ano: new Date().getFullYear() })
 
@@ -143,7 +144,7 @@ export default function Painel() {
             </Grafico>
             {mesesAcima.length > 0 && (
               <Aviso nivel="aviso" fonte="IN 334/2026, art. 10, § 8º">
-                Solicitado acima do limite em: {mesesAcima.map((m) => m.mes).join(', ')}. {AVISO_EXCEDENTE}
+                Solicitado acima do limite em: {mesesAcima.map((m) => m.mes).join(', ')}. {acumula ? AVISO_ACUMULA_NO_ANO : AVISO_EXCEDENTE}
               </Aviso>
             )}
           </div>

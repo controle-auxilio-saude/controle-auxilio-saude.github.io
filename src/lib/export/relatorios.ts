@@ -2,7 +2,7 @@ import { getCategoria } from '@/domain/categorias'
 import { formatarData, MESES } from '@/domain/datas'
 import { somar } from '@/domain/dinheiro'
 import { AVISO_IRPF, AVISO_NATUREZA, type RelatorioIR } from '@/domain/irpf'
-import { AVISO_EXCEDENTE, type ResumoAno } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, type ResumoAno } from '@/domain/limites'
 import { porCategoria, totais } from '@/domain/painel'
 import { STATUS } from '@/domain/status'
 import type { Dependente, Despesa } from '@/domain/tipos'
@@ -21,13 +21,13 @@ export function relatorioAnual(r: ResumoAno): Relatorio {
       {
         titulo: `Meses de ${r.ano}`,
         aba: `Ano ${r.ano}`,
-        colunas: ['Mês', 'Gasto', 'Limite', 'Adicional usado', 'Reembolsável', 'Excedente (não acumula)', 'Solicitado', 'Reembolsado', 'Glosado', 'Situação'],
+        colunas: ['Mês', 'Gasto', 'Limite', 'Adicional usado', 'Reembolsável', r.acumulaNoAno ? 'Saldo p/ próximo mês' : 'Excedente (não acumula)', 'Solicitado', 'Reembolsado', 'Glosado', 'Situação'],
         moeda: [1, 2, 3, 4, 5, 6, 7, 8],
         linhas: r.meses.map((m) => [MESES[m.mes - 1], m.totalGasto, m.limite, m.adicionalUsado, m.reembolsavel, m.excedente, m.solicitado, m.reembolsado, m.glosado, SITUACAO[m.situacao]]),
         total: ['Total do ano', r.totalGasto, null, r.adicionalUsado, r.reembolsavel, r.excedente, r.solicitado, r.reembolsado, r.glosado, ''],
       },
     ],
-    notas: [`Excedente: ${AVISO_EXCEDENTE}`, r.adicional > 0 ? `Limite adicional do último bimestre informado: ${r.adicional.toFixed(2).replace('.', ',')} (IN 334/2026, art. 10, §§ 4º a 7º).` : ''].filter(Boolean),
+    notas: [r.acumulaNoAno ? `Saldo: ${AVISO_ACUMULA_NO_ANO} O total do ano nessa coluna é o saldo que sobrou em 31/12.` : `Excedente: ${AVISO_EXCEDENTE}`, r.adicional > 0 ? `Limite adicional do último bimestre informado: ${r.adicional.toFixed(2).replace('.', ',')} (IN 334/2026, art. 10, §§ 4º a 7º).` : ''].filter(Boolean),
   }
 }
 

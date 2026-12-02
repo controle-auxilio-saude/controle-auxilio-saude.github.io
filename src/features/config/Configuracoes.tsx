@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { CATEGORIAS } from '@/domain/categorias'
 import { formatarData } from '@/domain/datas'
 import { AVISO_IRPF, tabelaIrpf } from '@/domain/irpf'
-import { AVISO_DATA_INICIAL, AVISO_LIMITE_PADRAO } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_DATA_INICIAL, AVISO_LIMITE_PADRAO } from '@/domain/limites'
 import type { Configuracoes as Config, Limite } from '@/domain/tipos'
 import { gerarBackup, restaurarBackup } from '@/data/backup'
 import { carregarDemo, removerDemo } from '@/data/demo'
@@ -57,6 +57,17 @@ export default function Configuracoes() {
           ))}
         </ul>
         <Button variant="outline" onClick={() => setNovoLimite({ id: crypto.randomUUID(), user_id: usuarioDoBanco(), valor: 0, inicio_vigencia: new Date().toISOString().slice(0, 10), fonte: '' })}><Plus aria-hidden /> Novo valor de limite</Button>
+      </Secao>
+
+      <Secao titulo="O que passar do limite">
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <Switch className="mt-0.5" checked={Boolean(prefs.excedenteAcumulaNoAno)} onCheckedChange={(v) => atualizar({ preferencias: { ...prefs, excedenteAcumulaNoAno: Boolean(v) } })} aria-label="Excedente acumula para os meses seguintes do mesmo ano" />
+          <span>
+            <strong>Excedente acumula para os meses seguintes do mesmo ano</strong>
+            <span className="block text-muted-foreground">O que passar do limite num mês vira saldo, reembolsável nos meses seguintes até caber no limite de cada um. Zera em 31/12.</span>
+          </span>
+        </label>
+        <Aviso nivel="aviso" fonte="IN 334/2026, art. 10, § 8º">{prefs.excedenteAcumulaNoAno ? AVISO_ACUMULA_NO_ANO : 'Desligado: segue a IN 334/2026, art. 10, § 8º — o excedente não gera crédito nem saldo acumulado.'}</Aviso>
       </Secao>
 
       <Secao titulo="Limite adicional do último bimestre">

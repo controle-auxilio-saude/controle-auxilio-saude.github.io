@@ -82,6 +82,50 @@ describe('limite mensal com excedente sem saldo acumulado (IN 334, art. 10)', ()
   })
 })
 
+describe('opção: excedente acumula dentro do ano (D-029)', () => {
+  const limites = [lim(1300, '2026-01-01')]
+  const op = { acumularNoAno: true }
+
+  it('janeiro R$ 2.000 e fevereiro R$ 800: o saldo de janeiro é reembolsado em fevereiro', () => {
+    const ds = [desp(2000, '2026-01-05'), desp(800, '2026-02-10')]
+    const a = resumoAno(ds, limites, [], 2026, op)
+    expect(a.acumulaNoAno).toBe(true)
+    expect(a.meses[0]).toMatchObject({ saldoAnterior: 0, reembolsavel: 1300, excedente: 700 })
+    expect(a.meses[1]).toMatchObject({ saldoAnterior: 700, reembolsavel: 1300, excedente: 200 })
+    expect(a.meses[2]).toMatchObject({ saldoAnterior: 200, totalGasto: 0, reembolsavel: 200, excedente: 0 })
+    expect([a.totalGasto, a.reembolsavel, a.excedente]).toEqual([2800, 2800, 0])
+  })
+
+  it('o saldo não passa de dezembro para o ano seguinte', () => {
+    const ds = [desp(5000, '2026-12-05')]
+    const a = resumoAno(ds, limites, [], 2026, op)
+    expect(a.meses[11]).toMatchObject({ reembolsavel: 1300, excedente: 3700 })
+    expect(a.excedente).toBe(3700) // perdido em 31/12
+    expect(resumoAno(ds, limites, [], 2027, op).meses[0].saldoAnterior).toBe(0)
+  })
+
+  it('o saldo usa o limite vigente de cada mês e o adicional de nov/dez', () => {
+    const hist = [lim(1300, '2026-01-01'), lim(1500, '2026-07-01')]
+    const adic: LimiteAdicional[] = [{ id: 'a', user_id: U, ano: 2026, valor: 1000, ato: null }]
+    const ds = [desp(3000, '2026-06-10'), desp(9000, '2026-11-10')]
+    const a = resumoAno(ds, hist, adic, 2026, op)
+    expect(a.meses[5]).toMatchObject({ reembolsavel: 1300, excedente: 1700 })
+    expect(a.meses[6]).toMatchObject({ saldoAnterior: 1700, reembolsavel: 1500, excedente: 200 })
+    expect(a.meses[7]).toMatchObject({ saldoAnterior: 200, reembolsavel: 200, excedente: 0 })
+    // novembro: 9.000 → 1.500 do limite + 1.000 do adicional; saldo 6.500 vai para dezembro
+    expect(a.meses[10]).toMatchObject({ reembolsavel: 2500, adicionalUsado: 1000, excedente: 6500 })
+    expect(a.meses[11]).toMatchObject({ saldoAnterior: 6500, reembolsavel: 1500, excedente: 5000 })
+    expect(a.totalGasto).toBe(a.reembolsavel + a.excedente)
+  })
+
+  it('sem a opção, nada muda (IN 334/2026, art. 10, § 8º)', () => {
+    const ds = [desp(2000, '2026-01-05'), desp(800, '2026-02-10')]
+    const a = resumoAno(ds, limites, [], 2026)
+    expect(a.acumulaNoAno).toBe(false)
+    expect([a.reembolsavel, a.excedente, a.meses[1].saldoAnterior]).toEqual([2100, 700, 0])
+  })
+})
+
 describe('dependentes por idade (IN 334, art. 5º)', () => {
   const ref = '2026-12-01'
   it('filho menor de 21 é aceito', () => {

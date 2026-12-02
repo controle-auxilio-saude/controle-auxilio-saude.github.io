@@ -165,6 +165,7 @@ tests/rls, tests/e2e   testes de integração (Supabase) e de ponta a ponta (Pla
 
 ## 7. Limitações conhecidas
 
+- **Excedente:** por padrão segue a IN 334/2026, art. 10, § 8º (não acumula). Em Configurações há a opção "excedente acumula para os meses seguintes do mesmo ano" (zera em 31/12), com aviso de que essa prática não consta nas fontes.
 - **Valores que dependem de ato não incluído nas fontes** são padrões editáveis, com aviso de origem. É o caso do limite mensal (R$ 1.300,00), da data inicial (06/04/2026) e do limite adicional do bimestre. O limite e a data inicial aparecem só no resumo jornalístico.
 - **IRPF:** as fontes não tratam de IRPF. Nenhum código de pagamento vem preenchido e tudo começa como "verificar". Confira no Programa IRPF e no Perguntas e Respostas da Receita Federal.
 - **E-mail:** sem SMTP próprio, a recuperação de senha chega como link do Supabase, não como código, e só para membros da equipe do projeto (passo 2.3).

@@ -39,8 +39,13 @@ export interface ResumoMes {
   limite: number
   /** Menor valor entre o total gasto e o limite mensal — IN 334/2026, art. 10, § 3º */
   reembolsavel: number
-  /** O que passou do limite. Não gera crédito nem saldo — IN 334/2026, art. 10, § 8º */
+  /**
+   * O que passou do limite. Modo padrão: não gera crédito nem saldo (IN 334/2026, art. 10, § 8º).
+   * Modo "acumula no ano": saldo que passa para o mês seguinte (D-029).
+   */
   excedente: number
+  /** Saldo vindo dos meses anteriores (só no modo "acumula no ano"; senão 0). */
+  saldoAnterior: number
   /** Parte do excedente coberta pelo limite adicional do bimestre (art. 10, §§ 4º a 7º). */
   adicionalUsado: number
   solicitado: number
@@ -54,7 +59,10 @@ export interface ResumoAno {
   meses: ResumoMes[]
   totalGasto: number
   reembolsavel: number
+  /** Não reembolsável no ano. No modo "acumula no ano", é o saldo que sobra em 31/12. Sempre: gasto = reembolsável + excedente. */
   excedente: number
+  /** true quando o excedente acumula dentro do ano (opção do usuário; D-029). */
+  acumulaNoAno: boolean
   adicional: number
   adicionalUsado: number
   solicitado: number
@@ -84,6 +92,7 @@ export function resumoMes(despesas: Despesa[], limites: Limite[], ano: number, m
     limite,
     reembolsavel,
     excedente: subtrair(totalGasto, reembolsavel), // art. 10, § 8º: não acumula
+    saldoAnterior: 0,
     adicionalUsado: 0,
     solicitado: somar(doMes.map((d) => d.valor_solicitado)),
     reembolsado: somar(doMes.map((d) => d.valor_reembolsado)),
@@ -92,29 +101,55 @@ export function resumoMes(despesas: Despesa[], limites: Limite[], ano: number, m
   }
 }
 
+export const AVISO_ACUMULA_NO_ANO =
+  'Modo escolhido por você: o excedente vira saldo para os meses seguintes do mesmo ano e zera em 31/12. A IN 334/2026, art. 10, § 8º, diz que o excedente "não gera crédito, saldo acumulado nem direito à transferência de valores para exercício financeiro subsequente". Confira a prática com a DGP/PF.'
+
+export interface OpcoesResumo {
+  /** O excedente passa para os meses seguintes do mesmo ano (D-029). Padrão: false (IN 334/2026, art. 10, § 8º). */
+  acumularNoAno?: boolean
+}
+
 /**
- * Resumo anual. Cada mês é independente: o excedente de um mês nunca passa para o seguinte
- * (art. 10, § 8º). O limite adicional, se houver ato (art. 10, § 4º), cobre o excedente de
- * novembro e dezembro, nessa ordem, sem alterar o limite mensal (§ 7º). Ver D-015.
+ * Resumo anual.
+ * - Padrão: cada mês é independente; o excedente nunca passa para o seguinte (art. 10, § 8º).
+ * - Opção "acumula no ano" (D-029): o que passa do limite vira saldo para os meses seguintes do
+ *   mesmo ano, reembolsável até o limite de cada mês; o que sobrar em dezembro não passa para o ano
+ *   seguinte (§ 8º, "exercício financeiro subsequente").
+ * Em ambos, o limite adicional (art. 10, § 4º) cobre o excedente de novembro e dezembro, nessa ordem,
+ * sem alterar o limite mensal (§ 7º). Ver D-015.
  */
-export function resumoAno(despesas: Despesa[], limites: Limite[], adicionais: LimiteAdicional[], ano: number): ResumoAno {
+export function resumoAno(despesas: Despesa[], limites: Limite[], adicionais: LimiteAdicional[], ano: number, opcoes: OpcoesResumo = {}): ResumoAno {
+  const acumula = Boolean(opcoes.acumularNoAno)
   const meses = Array.from({ length: 12 }, (_, i) => resumoMes(despesas, limites, ano, i + 1))
   const adicional = somar(adicionais.filter((a) => !a.deleted && a.ano === ano).map((a) => a.valor))
   let saldoAdicional = centavos(adicional)
+  let saldo = 0 // centavos acumulados (só no modo acumula)
   for (const m of meses) {
-    if (!(MESES_BIMESTRE_FINAL as readonly number[]).includes(mesDe(m.competencia))) continue
-    const usado = Math.min(saldoAdicional, centavos(m.excedente))
-    saldoAdicional -= usado
-    m.adicionalUsado = reais(usado)
-    m.reembolsavel = reais(centavos(m.reembolsavel) + usado)
-    m.excedente = reais(centavos(m.excedente) - usado)
+    if (acumula) {
+      m.saldoAnterior = reais(saldo)
+      const pendente = saldo + centavos(m.totalGasto)
+      const reemb = Math.min(pendente, centavos(m.limite))
+      m.reembolsavel = reais(reemb)
+      m.excedente = reais(pendente - reemb)
+    }
+    if ((MESES_BIMESTRE_FINAL as readonly number[]).includes(mesDe(m.competencia))) {
+      const usado = Math.min(saldoAdicional, centavos(m.excedente))
+      saldoAdicional -= usado
+      m.adicionalUsado = reais(usado)
+      m.reembolsavel = reais(centavos(m.reembolsavel) + usado)
+      m.excedente = reais(centavos(m.excedente) - usado)
+    }
+    if (acumula) saldo = centavos(m.excedente)
   }
+  const reembolsavel = somar(meses.map((m) => m.reembolsavel))
+  const totalGasto = somar(meses.map((m) => m.totalGasto))
   return {
     ano,
     meses,
-    totalGasto: somar(meses.map((m) => m.totalGasto)),
-    reembolsavel: somar(meses.map((m) => m.reembolsavel)),
-    excedente: somar(meses.map((m) => m.excedente)),
+    totalGasto,
+    reembolsavel,
+    excedente: acumula ? reais(saldo) : somar(meses.map((m) => m.excedente)),
+    acumulaNoAno: acumula,
     adicional,
     adicionalUsado: somar(meses.map((m) => m.adicionalUsado)),
     solicitado: somar(meses.map((m) => m.solicitado)),

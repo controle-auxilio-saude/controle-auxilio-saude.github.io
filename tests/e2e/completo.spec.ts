@@ -414,3 +414,25 @@ test('anexo (foto da nota) sobe para a nuvem e abre em outro aparelho', async ({
   expect(popup.url()).toMatch(/^blob:/)
   await ctx2.close()
 })
+
+test('opção "excedente acumula no ano": saldo passa para o mês seguinte', async ({ page }) => {
+  await novoLogado(page)
+  await lancarRapido(page, '200000', 'Exames', `${ANO}-05-10`)
+  await lancarRapido(page, '80000', 'Exames', `${ANO}-06-10`)
+  // desligada (padrão da IN): junho reembolsa só os 800
+  await expect(page.getByLabel('Resumo do mês')).not.toContainText('Saldo vindo')
+
+  await page.goto('./#/mais/configuracoes')
+  await page.getByRole('switch', { name: 'Excedente acumula para os meses seguintes do mesmo ano' }).click()
+  await expect(page.getByText(/Modo escolhido por você/).first()).toBeVisible()
+
+  await page.goto(`./#/mes/${ANO}-06`)
+  const resumo = page.getByLabel('Resumo do mês')
+  await expect(resumo).toContainText('Saldo vindo dos meses anteriores')
+  await expect(resumo.locator('div', { hasText: 'Saldo vindo dos meses anteriores' }).last()).toContainText('R$ 700,00')
+  await expect(resumo.locator('div', { hasText: /^Reembolsável/ }).last()).toContainText('R$ 1.300,00')
+  await expect(resumo.locator('div', { hasText: 'Saldo para o próximo mês' }).last()).toContainText('R$ 200,00')
+
+  await page.goto(`./#/mes/${ANO}-07`)
+  await expect(page.getByLabel('Resumo do mês').locator('div', { hasText: /^Reembolsável/ }).last()).toContainText('R$ 200,00')
+})
