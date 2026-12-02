@@ -27,7 +27,7 @@ export async function pularAssistente(page: Page) {
   // login pode levar alguns segundos quando o servidor está ocupado
   await expect(page.getByText('Passo 1 de 3')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Pular assistente' }).click()
-  await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible({ timeout: 30_000 })
 }
 
 /** Nenhuma tela pode ter rolagem horizontal. */

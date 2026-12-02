@@ -64,7 +64,7 @@ export default function Configuracoes() {
           <Switch className="mt-0.5" checked={Boolean(prefs.excedenteAcumulaNoAno)} onCheckedChange={(v) => atualizar({ preferencias: { ...prefs, excedenteAcumulaNoAno: Boolean(v) } })} aria-label="Excedente acumula para os meses seguintes do mesmo ano" />
           <span>
             <strong>Excedente acumula para os meses seguintes do mesmo ano</strong>
-            <span className="block text-muted-foreground">O que passar do limite num mês vira saldo, reembolsável nos meses seguintes até caber no limite de cada um. Zera em 31/12.</span>
+            <span className="block text-muted-foreground">O que passar do limite num mês vira saldo, reembolsável nos meses seguintes até caber no limite de cada um. A sobra do limite (quando você gasta menos que ele) não passa para o mês seguinte. Zera em 31/12.</span>
           </span>
         </label>
         <Aviso nivel="aviso" fonte="IN 334/2026, art. 10, § 8º">{prefs.excedenteAcumulaNoAno ? AVISO_ACUMULA_NO_ANO : 'Desligado: segue a IN 334/2026, art. 10, § 8º — o excedente não gera crédito nem saldo acumulado.'}</Aviso>

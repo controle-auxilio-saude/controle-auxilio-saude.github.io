@@ -102,7 +102,7 @@ export function resumoMes(despesas: Despesa[], limites: Limite[], ano: number, m
 }
 
 export const AVISO_ACUMULA_NO_ANO =
-  'Modo escolhido por você: o excedente vira saldo para os meses seguintes do mesmo ano e zera em 31/12. A IN 334/2026, art. 10, § 8º, diz que o excedente "não gera crédito, saldo acumulado nem direito à transferência de valores para exercício financeiro subsequente". Confira a prática com a DGP/PF.'
+  'Modo escolhido por você: o excedente vira saldo para os meses seguintes do mesmo ano e zera em 31/12; a sobra do limite não passa. A IN 334/2026, art. 10, § 8º, diz que o excedente "não gera crédito, saldo acumulado nem direito à transferência de valores para exercício financeiro subsequente". Confira a prática com a DGP/PF.'
 
 export interface OpcoesResumo {
   /** O excedente passa para os meses seguintes do mesmo ano (D-029). Padrão: false (IN 334/2026, art. 10, § 8º). */

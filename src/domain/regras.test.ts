@@ -96,6 +96,16 @@ describe('opção: excedente acumula dentro do ano (D-029)', () => {
     expect([a.totalGasto, a.reembolsavel, a.excedente]).toEqual([2800, 2800, 0])
   })
 
+  it('a sobra do limite não passa: só o excedente passa para o mês seguinte', () => {
+    // fevereiro gasta 800 de 1.300 (sobra 500); março gasta 2.000: reembolsa só 1.300, não 1.800
+    const ds = [desp(800, '2026-02-10'), desp(2000, '2026-03-10'), desp(0.01, '2026-04-01')]
+    const a = resumoAno(ds, limites, [], 2026, op)
+    expect(a.meses[1]).toMatchObject({ reembolsavel: 800, excedente: 0 })
+    expect(a.meses[2]).toMatchObject({ saldoAnterior: 0, reembolsavel: 1300, excedente: 700 })
+    // o excedente de março passa para abril
+    expect(a.meses[3]).toMatchObject({ saldoAnterior: 700, reembolsavel: 700.01, excedente: 0 })
+  })
+
   it('o saldo não passa de dezembro para o ano seguinte', () => {
     const ds = [desp(5000, '2026-12-05')]
     const a = resumoAno(ds, limites, [], 2026, op)
