@@ -6,7 +6,8 @@ import type { Anexo, Configuracoes, Dependente, Despesa, Limite, LimiteAdicional
  * _dirty: carimbo da última alteração local ainda não enviada (0 = sincronizado).
  */
 export type Local<T> = T & { _dirty?: number }
-export type AnexoLocal = Local<Anexo> & { blob?: Blob; _upload?: number }
+/** O arquivo fica em `dados` (ArrayBuffer): o Safari/iPhone recusa guardar Blob/File no IndexedDB. `blob` é legado. */
+export type AnexoLocal = Local<Anexo> & { dados?: ArrayBuffer; blob?: Blob; _upload?: number }
 
 export const TABELAS_SYNC = ['titulares', 'dependentes', 'limites', 'limites_adicionais', 'configuracoes', 'modelos_mapeamento', 'despesas', 'anexos', 'recebimentos'] as const
 export type TabelaSync = (typeof TABELAS_SYNC)[number]

@@ -40,8 +40,12 @@ export default function EditarDespesa() {
         inicial={d}
         salva
         aoAnexar={async (fs) => {
-          for (const f of fs) await anexarArquivo(d.id, f, f.name)
-          toast.success('Anexo incluído.')
+          try {
+            for (const f of fs) await anexarArquivo(d.id, f, f.name)
+            toast.success('Anexo incluído.')
+          } catch {
+            toast.error('Não foi possível guardar o anexo neste aparelho. Tente de novo.')
+          }
         }}
         aoSalvar={async (nova) => {
           await salvar('despesas', nova)

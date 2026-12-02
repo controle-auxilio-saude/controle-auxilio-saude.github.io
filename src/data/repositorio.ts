@@ -51,7 +51,8 @@ export async function anexarArquivo(despesaId: string, arquivo: Blob, nome: stri
   const uid = usuarioDoBanco()
   const id = crypto.randomUUID()
   const seguro = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').slice(-80)
-  const a: AnexoLocal = { id, user_id: uid, despesa_id: despesaId, storage_path: `${uid}/${despesaId}/${id}-${seguro}`, nome, mime: arquivo.type || null, tamanho: arquivo.size, deleted: false, blob: arquivo, _upload: 1, _dirty: marca() }
+  const dados = await arquivo.arrayBuffer()
+  const a: AnexoLocal = { id, user_id: uid, despesa_id: despesaId, storage_path: `${uid}/${despesaId}/${id}-${seguro}`, nome, mime: arquivo.type || null, tamanho: arquivo.size, deleted: false, dados, _upload: 1, _dirty: marca() }
   await banco().anexos.put(a)
   agendarSync()
   return a

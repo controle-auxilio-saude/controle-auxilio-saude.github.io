@@ -36,7 +36,7 @@ export function agendarSync(ms = 800) {
   timer = setTimeout(() => void sincronizar(), ms)
 }
 
-const CAMPOS_LOCAIS = ['_dirty', '_upload', 'blob', '_padrao']
+const CAMPOS_LOCAIS = ['_dirty', '_upload', 'blob', 'dados', '_padrao']
 function paraServidor(linha: Record<string, unknown>) {
   const r: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(linha)) if (!CAMPOS_LOCAIS.includes(k) && k !== 'updated_at') r[k] = v
@@ -148,8 +148,9 @@ async function enviarTabela(t: TabelaSync, uid: string) {
 
     if (t === 'anexos') {
       for (const a of sujas) {
-        if (a._upload && a.blob && !a.deleted) {
-          const { error } = await comPrazo(supabase.storage.from('anexos').upload(a.storage_path, a.blob, { upsert: true, contentType: a.mime ?? undefined }), 120_000)
+        const arquivo = a.dados ? new Blob([a.dados], { type: a.mime ?? 'application/octet-stream' }) : a.blob
+        if (a._upload && arquivo && !a.deleted) {
+          const { error } = await comPrazo(supabase.storage.from('anexos').upload(a.storage_path, arquivo, { upsert: true, contentType: a.mime ?? undefined }), 120_000)
           if (error) throw new Error('upload')
         }
         if (a.deleted) await comPrazo(supabase.storage.from('anexos').remove([a.storage_path]))
@@ -238,10 +239,11 @@ export async function obterArquivo(anexoId: string): Promise<Blob | null> {
   const db = banco()
   const a = await db.anexos.get(anexoId)
   if (!a) return null
+  if (a.dados) return new Blob([a.dados], { type: a.mime ?? 'application/octet-stream' })
   if (a.blob) return a.blob
   const { data, error } = await comPrazo(supabase.storage.from('anexos').download(a.storage_path), 60_000).catch(() => ({ data: null, error: new Error('prazo') }))
   if (error || !data) return null
-  await db.anexos.update(anexoId, { blob: data })
+  await db.anexos.update(anexoId, { dados: await data.arrayBuffer() }).catch(() => undefined)
   return data
 }
 

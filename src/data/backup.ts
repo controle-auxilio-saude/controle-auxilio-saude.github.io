@@ -6,7 +6,7 @@ export async function gerarBackup(): Promise<Blob> {
   const db = banco()
   const dados: Record<string, unknown[]> = {}
   for (const t of TABELAS_SYNC) {
-    dados[t] = (await db.table(t).toArray()).map(({ _dirty, _upload, blob, ...resto }) => (void _dirty, void _upload, void blob, resto))
+    dados[t] = (await db.table(t).toArray()).map(({ _dirty, _upload, blob, dados, ...resto }) => (void _dirty, void _upload, void blob, void dados, resto))
   }
   const conteudo = { app: 'controle-despesas-auxilio-saude', versao: 1, gerado_em: new Date().toISOString(), dados }
   return new Blob([JSON.stringify(conteudo, null, 2)], { type: 'application/json' })

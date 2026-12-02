@@ -44,8 +44,19 @@ export function Lancar() {
     })
 
   async function gravar(d: Despesa, arquivos: File[] = []) {
-    await salvar('despesas', d)
-    for (const f of arquivos) await anexarArquivo(d.id, f, f.name)
+    try {
+      await salvar('despesas', d)
+    } catch {
+      toast.error('Não foi possível salvar a despesa neste aparelho. Tente de novo.')
+      return
+    }
+    for (const f of arquivos) {
+      try {
+        await anexarArquivo(d.id, f, f.name)
+      } catch {
+        toast.error(`A despesa foi salva, mas o anexo "${f.name}" não. Abra a despesa e anexe de novo.`)
+      }
+    }
     toast.success(`Despesa de ${formatarBRL(d.valor_pago)} lançada em ${nomeCompetencia(d.competencia)}.`)
     navegar(`/mes/${d.competencia}`)
   }
