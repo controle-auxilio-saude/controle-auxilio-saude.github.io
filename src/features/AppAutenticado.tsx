@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { Carregando } from '@/components/Carregando'
+import { ErroCarregamento } from '@/components/ErroCarregamento'
 import { abrirBanco, banco } from '@/data/db'
 import { garantirPadroes, usePerfil } from '@/data/repositorio'
 import { iniciarSyncAutomatico, sincronizar } from '@/data/sync'
@@ -25,10 +26,30 @@ const Exportacoes = lazy(() => import('@/features/exportacoes/Exportacoes'))
 const Beneficiarios = lazy(() => import('@/features/config/Beneficiarios'))
 const Configuracoes = lazy(() => import('@/features/config/Configuracoes'))
 const Perfil = lazy(() => import('@/features/config/Perfil'))
+const Recebimentos = lazy(() => import('@/features/recebimentos/Recebimentos'))
 const Assistente = lazy(() => import('@/features/onboarding/Assistente'))
 
 function Carregar({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Carregando />}>{children}</Suspense>
+  return (
+    <ErroCarregamento>
+      <Suspense fallback={<Carregando />}>{children}</Suspense>
+    </ErroCarregamento>
+  )
+}
+
+/** Pré-carrega todas as telas após o login, para funcionarem mesmo sem internet. */
+function preCarregarTelas() {
+  const telas = [
+    () => import('@/features/layout/AppShell'), () => import('@/features/inicio/Inicio'), () => import('@/features/inicio/Mes'),
+    () => import('@/features/despesas/Lancar'), () => import('@/features/despesas/EditarDespesa'), () => import('@/features/despesas/Lote'),
+    () => import('@/features/despesas/ListaFiltrada'), () => import('@/features/painel/Painel'), () => import('@/features/duvidas/Duvidas'),
+    () => import('@/features/duvidas/Documento'), () => import('@/features/mais/Mais'), () => import('@/features/glosas/Glosas'),
+    () => import('@/features/importacao/Importacao'), () => import('@/features/exportacoes/Exportacoes'), () => import('@/features/config/Beneficiarios'),
+    () => import('@/features/config/Configuracoes'), () => import('@/features/config/Perfil'), () => import('@/features/recebimentos/Recebimentos'),
+    () => import('@/features/inicio/GraficoAnual'),
+  ]
+  const ocioso = (window as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
+  ocioso(() => void Promise.allSettled(telas.map((t) => t())))
 }
 
 /** Parte do app que só existe com sessão: banco local (Dexie), sincronização e rotas. */
@@ -36,7 +57,10 @@ export default function AppAutenticado({ userId }: { userId: string }) {
   // abre o banco local já no render (idempotente), antes de as telas consultarem o Dexie
   abrirBanco(userId)
   useEffect(() => {
+    preCarregarTelas()
     void supabase.from('perfis').select('*').maybeSingle().then(({ data }) => data && banco().perfil.put(data))
+    // padrões locais na hora (app utilizável offline); a sincronização baixa primeiro e descarta
+    // os padrões deste aparelho se a conta já tiver os seus na nuvem (vários aparelhos, sem duplicar)
     void garantirPadroes().then(() => sincronizar())
     return iniciarSyncAutomatico()
   }, [userId])
@@ -64,6 +88,7 @@ function Rotas() {
         <Route path="duvidas" element={<Carregar><Duvidas /></Carregar>} />
         <Route path="duvidas/doc/:doc" element={<Carregar><Documento /></Carregar>} />
         <Route path="mais" element={<Carregar><Mais /></Carregar>} />
+        <Route path="mais/recebimentos" element={<Carregar><Recebimentos /></Carregar>} />
         <Route path="mais/glosas" element={<Carregar><Glosas /></Carregar>} />
         <Route path="mais/importar" element={<Carregar><Importacao /></Carregar>} />
         <Route path="mais/exportar" element={<Carregar><Exportacoes /></Carregar>} />

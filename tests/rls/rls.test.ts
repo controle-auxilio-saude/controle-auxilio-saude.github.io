@@ -40,6 +40,7 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
       (await a.cli.from('despesas').insert({ id: despesaA, data_despesa: '2026-05-10', competencia: '2026-05', categoria: 'consultas', valor_pago: 300, beneficiario_id: depA })).error,
     ).toBeNull()
     expect((await a.cli.from('limites').insert({ valor: 1300, inicio_vigencia: '2026-04-06' })).error).toBeNull()
+    expect((await a.cli.from('recebimentos').insert({ valor: 1300, data_recebimento: '2026-05-10', forma: 'contracheque' })).error).toBeNull()
     expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/nota.txt`, new Blob(['nota fiscal ficticia']), { contentType: 'text/plain' })).error).toBeNull()
   }, 60_000)
 
@@ -57,7 +58,7 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
     expect((await a.cli.from('perfis').select('nome')).data?.[0]?.nome).toBe('a')
   })
 
-  it.each(['despesas', 'dependentes', 'limites', 'perfis', 'titulares', 'anexos', 'limites_adicionais', 'configuracoes', 'modelos_mapeamento'])(
+  it.each(['despesas', 'dependentes', 'limites', 'perfis', 'titulares', 'anexos', 'limites_adicionais', 'configuracoes', 'modelos_mapeamento', 'recebimentos'])(
     'outro usuário não enxerga nada em %s de A',
     async (tabela) => {
       const { data, error } = await b.cli.from(tabela).select('*')
@@ -74,6 +75,13 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
     expect(del.data ?? []).toHaveLength(0)
     const conferir = await a.cli.from('despesas').select('valor_pago').eq('id', despesaA).single()
     expect(Number(conferir.data?.valor_pago)).toBe(300)
+  })
+
+  it('recebimentos: o dono vê o seu e o outro usuário não altera', async () => {
+    expect((await a.cli.from('recebimentos').select('valor')).data).toHaveLength(1)
+    expect((await b.cli.from('recebimentos').update({ valor: 1 }).eq('user_id', a.id).select()).data ?? []).toHaveLength(0)
+    expect((await b.cli.from('recebimentos').insert({ user_id: a.id, valor: 1, data_recebimento: '2026-05-10', forma: 'ted' })).error).not.toBeNull()
+    expect((await a.cli.from('recebimentos').insert({ valor: 1, data_recebimento: '2026-05-10', forma: 'pix' })).error).not.toBeNull() // forma inválida
   })
 
   it('outro usuário não insere linha em nome de A', async () => {

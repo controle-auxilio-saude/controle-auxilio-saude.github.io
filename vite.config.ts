@@ -38,6 +38,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // o service worker passa a controlar o app já no primeiro acesso (funciona offline logo depois)
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',

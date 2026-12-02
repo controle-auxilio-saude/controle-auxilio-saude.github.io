@@ -1,7 +1,7 @@
 import { CATEGORIAS, getCategoria, type CategoriaId } from './categorias'
 import { anoDe } from './datas'
 import { somar, subtrair } from './dinheiro'
-import type { Configuracoes, Dependente, Despesa, Titular } from './tipos'
+import type { Configuracoes, Dependente, Despesa, Recebimento, Titular } from './tipos'
 import { chavePrestador } from './validacoes'
 
 /**
@@ -69,7 +69,7 @@ export interface RelatorioIR {
   pago: number
   reembolsado: number
   liquido: number
-  /** Total de auxílio-saúde recebido no ano (soma dos valores reembolsados, pela competência). */
+  /** Total recebido no ano: soma dos Valores recebidos (pela data) ou, sem eles, dos reembolsados nas despesas. */
   totalAuxilioRecebido: number
 }
 
@@ -85,6 +85,7 @@ export function relatorioIR(
   titular: { nome: string; cpf: string | null } & Partial<Titular>,
   dependentes: Dependente[],
   config?: Pick<Configuracoes, 'irpf'> | null,
+  recebimentos: Recebimento[] = [],
 ): RelatorioIR {
   const tabela = tabelaIrpf(config)
   const doAno = despesas.filter((d) => !d.deleted && anoDe(d.data_despesa) === anoBase)
@@ -137,6 +138,10 @@ export function relatorioIR(
 
   const pago = somar(benefs.map((b) => b.pago))
   const reembolsado = somar(benefs.map((b) => b.reembolsado))
-  const totalAuxilioRecebido = somar(despesas.filter((d) => !d.deleted && anoDe(d.competencia) === anoBase).map((d) => d.valor_reembolsado))
+  // Total recebido: pelos "Valores recebidos" (data do recebimento) quando houver; senão, pelo reembolsado nas despesas
+  const recebidosNoAno = recebimentos.filter((r) => !r.deleted && anoDe(r.data_recebimento) === anoBase)
+  const totalAuxilioRecebido = recebidosNoAno.length
+    ? somar(recebidosNoAno.map((r) => r.valor))
+    : somar(despesas.filter((d) => !d.deleted && anoDe(d.competencia) === anoBase).map((d) => d.valor_reembolsado))
   return { anoBase, beneficiarios: benefs, pago, reembolsado, liquido: subtrair(pago, reembolsado), totalAuxilioRecebido }
 }

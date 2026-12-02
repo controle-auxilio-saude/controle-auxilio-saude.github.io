@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Anexo, Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Titular } from '@/domain/tipos'
+import type { Anexo, Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Recebimento, Titular } from '@/domain/tipos'
 
 /**
  * Cache offline (IndexedDB via Dexie). Um banco por usuário, apagado no "Sair".
@@ -8,7 +8,7 @@ import type { Anexo, Configuracoes, Dependente, Despesa, Limite, LimiteAdicional
 export type Local<T> = T & { _dirty?: number }
 export type AnexoLocal = Local<Anexo> & { blob?: Blob; _upload?: number }
 
-export const TABELAS_SYNC = ['titulares', 'dependentes', 'limites', 'limites_adicionais', 'configuracoes', 'modelos_mapeamento', 'despesas', 'anexos'] as const
+export const TABELAS_SYNC = ['titulares', 'dependentes', 'limites', 'limites_adicionais', 'configuracoes', 'modelos_mapeamento', 'despesas', 'anexos', 'recebimentos'] as const
 export type TabelaSync = (typeof TABELAS_SYNC)[number]
 
 export class BancoLocal extends Dexie {
@@ -20,6 +20,7 @@ export class BancoLocal extends Dexie {
   limites_adicionais!: Table<Local<LimiteAdicional>, string>
   configuracoes!: Table<Local<Configuracoes>, string>
   modelos_mapeamento!: Table<Local<ModeloMapeamento>, string>
+  recebimentos!: Table<Local<Recebimento>, string>
   perfil!: Table<Perfil, string>
   meta!: Table<{ chave: string; valor: string }, string>
 
@@ -37,6 +38,7 @@ export class BancoLocal extends Dexie {
       perfil: 'id',
       meta: 'chave',
     })
+    this.version(2).stores({ recebimentos: 'id, data_recebimento, _dirty' })
   }
 }
 

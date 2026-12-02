@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { AVISO_INDEPENDENTE, NOME_APP } from '@/domain/avisos'
+import { comPrazo, SEM_RESPOSTA } from '@/lib/prazo'
 import { supabase, supabaseConfigurado } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
 import { emailValido, forcaSenha, validarSenha } from './senha'
@@ -94,7 +95,13 @@ export function Entrar() {
     if (bloqueado) return
     setEnviando(true)
     setErro(null)
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
+    let error
+    try {
+      ;({ error } = await comPrazo(supabase.auth.signInWithPassword({ email: email.trim(), password: senha })))
+    } catch {
+      setEnviando(false)
+      return setErro(SEM_RESPOSTA)
+    }
     setEnviando(false)
     if (error) {
       const falhas = bloqueio.falhas + 1
@@ -157,7 +164,14 @@ export function Cadastro() {
     setEnviando(true)
     setErro(null)
     // Cadastro sem confirmação por e-mail (D-011): a conta fica ativa e a sessão já volta.
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim(), consentimento_lgpd: true } } })
+    let resp
+    try {
+      resp = await comPrazo(supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim(), consentimento_lgpd: true } } }))
+    } catch {
+      setEnviando(false)
+      return setErro(SEM_RESPOSTA)
+    }
+    const { data, error } = resp
     setEnviando(false)
     if (error || !data.session) {
       // mensagem que não confirma se o e-mail já existe
@@ -223,7 +237,12 @@ export function EsqueciSenha() {
     if (!emailValido(email)) return setErro('Informe um e-mail válido.')
     setEnviando(true)
     setErro(null)
-    await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: base() })
+    try {
+      await comPrazo(supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: base() }))
+    } catch {
+      setEnviando(false)
+      return setErro(SEM_RESPOSTA)
+    }
     setEnviando(false)
     setEtapa('codigo')
     setEspera(60)
@@ -236,7 +255,7 @@ export function EsqueciSenha() {
     if (senha !== confirma) return setErro('As senhas não conferem.')
     setEnviando(true)
     setErro(null)
-    const v = await supabase.auth.verifyOtp({ email: email.trim(), token: codigo, type: 'recovery' })
+    const v = await comPrazo(supabase.auth.verifyOtp({ email: email.trim(), token: codigo, type: 'recovery' })).catch(() => ({ error: new Error(SEM_RESPOSTA) }))
     if (v.error) {
       setEnviando(false)
       return setErro('Código inválido ou expirado. Peça um novo código.')

@@ -1,9 +1,15 @@
-import { ChevronRight, FileDown, FileUp, Gavel, Settings, Smartphone, UserRound, Users } from 'lucide-react'
+import { ChevronRight, FileDown, FileUp, Gavel, HandCoins, Settings, Smartphone, UserRound, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { estadoSync, ouvirSync, sincronizar, ultimaSync } from '@/data/sync'
+import { usePendentes } from '@/data/repositorio'
 import { Cabecalho } from '@/components/comum'
 import { NOME_APP } from '@/domain/avisos'
 
 const ITENS = [
+  { para: '/mais/recebimentos', rotulo: 'Valores recebidos', desc: 'Valor, data e forma (contracheque, TED, ordem bancária)', icone: HandCoins },
   { para: '/mais/beneficiarios', rotulo: 'Titular e dependentes', desc: 'Situação, matrícula, renúncia ao per capita e dependentes', icone: Users },
   { para: '/mais/importar', rotulo: 'Importar planilha ou Word', desc: 'Excel, CSV ou .docx, com classificação automática', icone: FileUp },
   { para: '/mais/exportar', rotulo: 'Exportações e relatório de IR', desc: 'Excel, PDF, Word, CSV e ZIP de comprovantes', icone: FileDown },
@@ -12,10 +18,39 @@ const ITENS = [
   { para: '/mais/perfil', rotulo: 'Meu perfil', desc: 'Nome, e-mail, senha, sair e excluir conta', icone: UserRound },
 ]
 
+function Sincronizacao() {
+  const [estado, setEstado] = useState(estadoSync())
+  const pendentes = usePendentes()
+  useEffect(() => {
+    const parar = ouvirSync(setEstado)
+    return () => {
+      parar()
+    }
+  }, [])
+  const ultima = ultimaSync()
+  return (
+    <section aria-label="Sincronização" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-card p-3 text-sm ring-1 ring-foreground/5">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">Sincronização entre aparelhos</p>
+        <p className="text-xs text-muted-foreground" role="status">
+          {estado === 'sincronizando' ? 'Sincronizando…' : estado === 'offline' ? 'Sem internet: os dados ficam no aparelho e sobem quando a conexão voltar.' : estado === 'erro' ? 'Não foi possível sincronizar agora. Tente de novo.' : ultima ? `Última sincronização: ${ultima.toLocaleTimeString('pt-BR')}` : 'Aguardando a primeira sincronização.'}
+          {pendentes > 0 && ` · ${pendentes} alteração(ões) aguardando envio`}
+        </p>
+      </div>
+      <Button variant="outline" disabled={estado === 'sincronizando'} onClick={async () => {
+        await sincronizar()
+        if (estadoSync() === 'ocioso') toast.success('Dados sincronizados.')
+        else toast.error('Não foi possível sincronizar agora.')
+      }}>Sincronizar agora</Button>
+    </section>
+  )
+}
+
 export default function Mais() {
   return (
     <>
       <Cabecalho titulo="Mais" />
+      <Sincronizacao />
       <ul className="grid gap-2">
         {ITENS.map(({ para, rotulo, desc, icone: I }) => (
           <li key={para}>

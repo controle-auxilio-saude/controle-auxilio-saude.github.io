@@ -8,7 +8,7 @@ import { anoDe, MESES } from '@/domain/datas'
 import { AVISO_IRPF, AVISO_NATUREZA, relatorioIR } from '@/domain/irpf'
 import { filtrar, nomeCategoria, totais, type Filtros } from '@/domain/painel'
 import { banco } from '@/data/db'
-import { useConfig, useDependentes, useDespesas, usePerfil, useTitular } from '@/data/repositorio'
+import { useConfig, useDependentes, useDespesas, usePerfil, useRecebimentos, useTitular } from '@/data/repositorio'
 import { obterArquivo } from '@/data/sync'
 import { baixar, exportar, type Formato } from '@/lib/export/relatorio'
 import { Select } from '../despesas/FormDespesa'
@@ -21,6 +21,7 @@ export default function Exportacoes() {
   const perfil = usePerfil()
   const titular = useTitular()
   const config = useConfig()
+  const recebimentos = useRecebimentos()
   const [f, setF] = useState<Filtros>({ ano: new Date().getFullYear() })
   const [anoIR, setAnoIR] = useState<number | null>(null)
   const [gerando, setGerando] = useState(false)
@@ -28,7 +29,7 @@ export default function Exportacoes() {
   const nomeTitular = perfil?.nome || 'Titular'
 
   const lista = useMemo(() => filtrar(despesas ?? [], f), [despesas, f])
-  const ir = useMemo(() => relatorioIR(despesas ?? [], ano, { nome: nomeTitular, cpf: titular?.cpf ?? null }, dependentes, config), [despesas, ano, nomeTitular, titular, dependentes, config])
+  const ir = useMemo(() => relatorioIR(despesas ?? [], ano, { nome: nomeTitular, cpf: titular?.cpf ?? null }, dependentes, config, recebimentos), [despesas, ano, nomeTitular, titular, dependentes, config, recebimentos])
   const anos = [...new Set([new Date().getFullYear(), ...(despesas ?? []).map((d) => anoDe(d.competencia))])].sort()
   if (!despesas) return <Carregando />
 
@@ -109,7 +110,7 @@ export default function Exportacoes() {
             <tfoot className="border-t-2 font-semibold"><tr><td className="p-2" colSpan={2}>Total</td><td className="p-2 text-right"><Valor v={ir.pago} /></td><td className="p-2 text-right"><Valor v={ir.reembolsado} /></td><td className="p-2 text-right"><Valor v={ir.liquido} /></td></tr></tfoot>
           </table>
         </div>
-        <p className="mb-3 text-sm">Total recebido de auxílio-saúde em {ano}: <Valor v={ir.totalAuxilioRecebido} className="font-semibold" /></p>
+        <p className="mb-3 text-sm">Total recebido de auxílio-saúde em {ano}: <Valor v={ir.totalAuxilioRecebido} className="font-semibold" /> <span className="text-xs text-muted-foreground">(pelos Valores recebidos, quando cadastrados)</span></p>
         <div className="mb-3 grid gap-2">
           <Aviso nivel="aviso">{AVISO_NATUREZA}</Aviso>
           <Aviso nivel="aviso">Dedutibilidade e códigos do IRPF: {AVISO_IRPF} Itens não conferidos aparecem como "verificar". Ajuste a tabela em Configurações.</Aviso>

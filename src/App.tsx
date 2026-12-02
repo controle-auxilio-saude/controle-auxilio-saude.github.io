@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { Carregando } from '@/components/Carregando'
+import { ErroCarregamento } from '@/components/ErroCarregamento'
 import { Toaster } from '@/components/ui/sonner'
 import { TemaProvider } from '@/lib/tema'
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
@@ -14,7 +15,11 @@ const EsqueciSenha = lazy(() => import('@/features/auth/TelasAuth').then((m) => 
 const AppAutenticado = lazy(() => import('@/features/AppAutenticado'))
 
 function Carregar({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Carregando />}>{children}</Suspense>
+  return (
+    <ErroCarregamento>
+      <Suspense fallback={<Carregando />}>{children}</Suspense>
+    </ErroCarregamento>
+  )
 }
 
 function Rotas() {

@@ -124,3 +124,15 @@ export interface Perfil {
   onboarding_concluido: boolean
   updated_at?: string
 }
+
+/** Valor recebido do auxílio-saúde (controle pessoal). */
+export type FormaRecebimento = 'contracheque' | 'ted' | 'ordem_bancaria' | 'outro'
+
+export interface Recebimento extends Linha {
+  data_recebimento: string
+  valor: number
+  forma: FormaRecebimento
+  /** Mês das despesas a que o pagamento se refere (AAAA-MM), opcional. */
+  competencia_referencia: string | null
+  observacoes: string | null
+}

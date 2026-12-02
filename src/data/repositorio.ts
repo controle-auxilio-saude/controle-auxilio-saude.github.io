@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DATA_INICIAL_PADRAO, LIMITE_PADRAO } from '@/domain/limites'
-import type { Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Titular } from '@/domain/tipos'
+import type { Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Recebimento, Titular } from '@/domain/tipos'
 import { banco, usuarioDoBanco, type AnexoLocal, type TabelaSync } from './db'
 import { agendarSync } from './sync'
 
@@ -69,12 +69,13 @@ export const useTitular = (): Titular | null | undefined => useLiveQuery(async (
 export const useLimites = (): Limite[] => useLiveQuery(async () => ativos(await banco().limites.toArray()).sort((a, b) => a.inicio_vigencia.localeCompare(b.inicio_vigencia)), []) ?? []
 export const useAdicionais = (): LimiteAdicional[] => useLiveQuery(async () => ativos(await banco().limites_adicionais.toArray()), []) ?? []
 export const useConfig = (): Configuracoes | null | undefined => useLiveQuery(async () => ativos(await banco().configuracoes.toArray())[0] ?? null, [])
+export const useRecebimentos = (): Recebimento[] => useLiveQuery(async () => ativos(await banco().recebimentos.toArray()).sort((a, b) => b.data_recebimento.localeCompare(a.data_recebimento)), []) ?? []
 export const useModelos = (): ModeloMapeamento[] => useLiveQuery(async () => ativos(await banco().modelos_mapeamento.toArray()), []) ?? []
 export const usePerfil = (): Perfil | undefined => useLiveQuery(async () => (await banco().perfil.toArray())[0], [])
 export const useAnexos = (despesaId?: string) => useLiveQuery(async () => (despesaId ? ativos(await banco().anexos.where('despesa_id').equals(despesaId).toArray()) : []), [despesaId]) ?? []
 export const usePendentes = () => useLiveQuery(async () => {
   let n = 0
-  for (const t of ['despesas', 'dependentes', 'anexos', 'limites'] as const) n += await banco().table(t).where('_dirty').above(0).count()
+  for (const t of ['despesas', 'dependentes', 'anexos', 'limites', 'recebimentos'] as const) n += await banco().table(t).where('_dirty').above(0).count()
   return n
 }, []) ?? 0
 
@@ -86,12 +87,12 @@ export async function garantirPadroes(): Promise<void> {
   const db = banco()
   const uid = usuarioDoBanco()
   if ((await db.configuracoes.count()) === 0) {
-    await salvar('configuracoes', { id: crypto.randomUUID(), user_id: uid, data_inicial: DATA_INICIAL_PADRAO, ano_base_ir: new Date().getFullYear(), irpf: {}, preferencias: {} } satisfies Configuracoes)
+    await salvar('configuracoes', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, data_inicial: DATA_INICIAL_PADRAO, ano_base_ir: new Date().getFullYear(), irpf: {}, preferencias: {} } satisfies Configuracoes & { _padrao?: number })
   }
   if ((await db.limites.count()) === 0) {
-    await salvar('limites', { id: crypto.randomUUID(), user_id: uid, valor: LIMITE_PADRAO, inicio_vigencia: DATA_INICIAL_PADRAO, fonte: 'Padrão do app — resumo jornalístico (fonte secundária); conferir o ato do DG' } satisfies Limite)
+    await salvar('limites', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, valor: LIMITE_PADRAO, inicio_vigencia: DATA_INICIAL_PADRAO, fonte: 'Padrão do app — resumo jornalístico (fonte secundária); conferir o ato do DG' } satisfies Limite & { _padrao?: number })
   }
   if ((await db.titulares.count()) === 0) {
-    await salvar('titulares', { id: crypto.randomUUID(), user_id: uid, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [] } satisfies Titular)
+    await salvar('titulares', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [] } satisfies Titular & { _padrao?: number })
   }
 }

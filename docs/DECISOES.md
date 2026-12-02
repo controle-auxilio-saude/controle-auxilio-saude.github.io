@@ -44,7 +44,7 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 
 **D-017 — Permissões explícitas no Postgres.** O projeto Supabase novo não concede privilégios automáticos às tabelas. As migrations concedem `authenticated` (filtrado pela RLS) e `service_role` (testes/admin). `anon` não tem acesso a nenhuma tabela.
 
-**D-018 — Sincronização offline.** O Dexie guarda um banco por usuário, apagado no "Sair". As alterações ficam marcadas (`_dirty`) e sobem por upsert. O pull usa `updated_at`, definido pelo servidor. Em conflito, a alteração local pendente vence até ser enviada. A exclusão é lógica (`deleted`), para sincronizar entre aparelhos.
+**D-018 — Sincronização offline (revista em D-027).** O Dexie guarda um banco por usuário, apagado no "Sair". As alterações ficam marcadas (`_dirty`) e sobem por upsert. O pull usa `updated_at`, definido pelo servidor. Em conflito, a alteração local pendente vence até ser enviada. A exclusão é lógica (`deleted`), para sincronizar entre aparelhos.
 
 **D-019 — Classificação e "não consta".** A busca usa MiniSearch com radical de 5 letras e peso por fonte (IN > FAQ/Matriz > guias > resumo). A resposta só "consta" se algum trecho bem colocado contém pelo menos 2/3 dos termos principais da pergunta. Termos genéricos do tema ("reembolso", "auxílio"…) não contam.
 
@@ -59,3 +59,14 @@ Decisões tomadas durante o desenvolvimento onde o pedido não fixava a resposta
 **D-024 — Capacitor/Tauri não feitos.** É a etapa opcional. O PWA cobre a instalação no Android, no iPhone e no computador.
 
 **D-025 — Dependências de build com alertas moderados.** O `npm audit` aponta alertas moderados em dependências de build do `vite-plugin-pwa` (workbox/minimatch). Eles não vão para o site publicado, e a correção sugerida rebaixaria o plugin para uma versão incompatível.
+
+**D-026 — Valores recebidos.** Tabela `recebimentos` (data, valor, forma: contracheque, TED, ordem bancária ou outro; mês de referência e observações opcionais), com RLS como as demais. As formas são controle pessoal do usuário e não vêm das normas. O total recebido no relatório de IR usa esses registros pela data do recebimento. Sem nenhum registro, usa o "valor reembolsado" das despesas.
+
+**D-027 — Vários aparelhos na mesma conta.** Corrigido o erro em que o segundo aparelho não mostrava os dados: ele criava configurações padrão locais, o envio esbarrava na regra de um registro por usuário e a sincronização inteira parava. Agora:
+1. A sincronização **baixa primeiro** e depois envia. A falha numa tabela não bloqueia as outras.
+2. Os padrões criados pelo aparelho (titular, configurações, limite inicial) levam a marca `_padrao` e são descartados quando a nuvem traz o registro equivalente de outro aparelho. No envio, se a nuvem já tiver o titular ou as configurações, o aparelho adota o da nuvem.
+3. O download rebusca os últimos 5 minutos, para não perder gravações simultâneas de outro aparelho.
+4. O app sincroniza ao abrir, a cada minuto, ao voltar ao foco e pelo botão "Sincronizar agora" (Mais).
+5. Em conflito de edição do mesmo registro em dois aparelhos, vale a última alteração enviada.
+6. Todas as telas são pré-carregadas após o login e o service worker controla o app já no primeiro acesso, então o app funciona sem internet. Se uma tela não carregar, aparece "Recarregar" em vez de tela em branco.
+O teste E2E "mesma conta em dois aparelhos" reproduz o caso e falhava na versão anterior.

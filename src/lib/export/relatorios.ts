@@ -105,7 +105,7 @@ export function relatorioIRArquivo(r: RelatorioIR): Relatorio {
       })),
     ],
     notas: [
-      `Total recebido de auxílio-saúde em ${r.anoBase} (pela competência): ${somar([r.totalAuxilioRecebido]).toFixed(2).replace('.', ',')}.`,
+      `Total recebido de auxílio-saúde em ${r.anoBase} (pelos Valores recebidos, quando cadastrados; senão, pelo reembolsado nas despesas): ${somar([r.totalAuxilioRecebido]).toFixed(2).replace('.', ',')}.`,
       AVISO_NATUREZA,
       `Dedutibilidade e códigos: ${AVISO_IRPF} Itens marcados "verificar" não foram conferidos.`,
       'Na ficha "Pagamentos Efetuados" do IRPF, o valor reembolsado corresponde ao campo "parcela não dedutível/valor reembolsado".',

@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input'
 import { anoDe, competencia, MESES } from '@/domain/datas'
 import { AVISO_EXCEDENTE, MESES_BIMESTRE_FINAL, resumoAno, type ResumoMes } from '@/domain/limites'
 import type { LimiteAdicional } from '@/domain/tipos'
-import { salvar, useAdicionais, useDespesas, useLimites } from '@/data/repositorio'
+import { salvar, useAdicionais, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
+import { resumoRecebimentos } from '@/domain/recebimentos'
 import { usuarioDoBanco } from '@/data/db'
 import { exportar, type Formato } from '@/lib/export/relatorio'
 import { cn } from '@/lib/utils'
@@ -40,6 +41,7 @@ export function Inicio() {
   const despesas = useDespesas()
   const limites = useLimites()
   const adicionais = useAdicionais()
+  const recebimentos = useRecebimentos()
   const [params, setParams] = useSearchParams()
   const ano = Number(params.get('ano')) || new Date().getFullYear()
   const setAno = (a: number) => setParams({ ano: String(a) }, { replace: true })
@@ -75,12 +77,12 @@ export function Inicio() {
         <Button variant="outline" size="icon" onClick={() => setAno(ano + 1)} aria-label="Próximo ano"><ChevronRight /></Button>
       </div>
 
-      <section aria-label="Total do ano" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <section aria-label="Total do ano" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {[
           ['Gasto no ano', resumo.totalGasto],
           ['Reembolsável', resumo.reembolsavel],
           ['Excedente', resumo.excedente],
-          ['Reembolsado', resumo.reembolsado],
+          ['Recebido', resumoRecebimentos(recebimentos, despesas ?? [], ano).total],
         ].map(([r, v]) => (
           <div key={r as string} className="rounded-xl bg-card p-3 ring-1 ring-foreground/5">
             <p className="text-xs text-muted-foreground">{r}</p>

@@ -16,7 +16,7 @@ O app **não envia pedidos ao portal oficial nem se conecta a ele**. Serve para 
 | **Lançar** | Lançamento rápido em 3 toques (valor → categoria → data). O formulário completo traz o checklist de documentos da Matriz, avisos com a regra citada, despesa no exterior, foto da nota e o texto do campo Observação do portal. Também há lançamento em lote. |
 | **Gráficos** | Totais, taxa de glosa, gasto por categoria, gasto mensal por categoria, solicitado × limite, gasto por beneficiário, situação das despesas e os 10 maiores prestadores. Um toque abre a lista filtrada. |
 | **Dúvidas** | Busca nas normas de `docs/fontes/`, sempre com a fonte e o botão "ver no documento". Tem perguntas prontas, avisos fixos e um modo IA opcional. |
-| **Mais** | Titular e dependentes, importação (Excel, CSV ou Word), exportações e relatório de IR, ZIP de comprovantes, glosas e recurso em PDF, configurações, backup, perfil e exclusão da conta. |
+| **Mais** | **Valores recebidos** (valor, data, contracheque/TED/ordem bancária), titular e dependentes, importação (Excel, CSV ou Word), exportações e relatório de IR, ZIP de comprovantes, glosas e recurso em PDF, configurações, backup, perfil e exclusão da conta. |
 
 ---
 
@@ -170,6 +170,7 @@ tests/rls, tests/e2e   testes de integração (Supabase) e de ponta a ponta (Pla
 - **E-mail:** sem SMTP próprio, a recuperação de senha chega como link do Supabase, não como código, e só para membros da equipe do projeto (passo 2.3).
 - **Sem confirmação de e-mail no cadastro** (D-011): o app não verifica se o e-mail é de quem se cadastrou. Um e-mail digitado errado impede a recuperação da senha.
 - **Tira-dúvidas:** é uma busca por palavras, não "entende" a pergunta. Mostra os trechos com a fonte e diz "não consta" quando nenhum trecho cobre os termos principais. Confira sempre o documento.
+- **Vários aparelhos:** a mesma conta pode ser usada no celular e no computador. As alterações sincronizam ao abrir o app, a cada minuto, ao voltar para ele e pelo botão **Mais → Sincronizar agora**. Se o mesmo registro for editado em dois aparelhos ao mesmo tempo, vale a última alteração enviada.
 - **Arquivos anexados** ficam no Supabase Storage e no aparelho onde foram enviados. Em outro aparelho, são baixados quando abertos, o que exige conexão.
 - **Lighthouse:** na versão 12 a categoria "PWA" deixou de existir. A instalação é verificada pelo teste `tests/e2e/pwa.spec.ts` (manifest, ícones 192/512/maskable, apple-touch-icon e service worker). No celular, o app tem desempenho 92, acessibilidade 100 e boas práticas 100.
 - **APK Android (Capacitor) e instalador desktop (Tauri):** etapa opcional, **não feita**. O PWA já instala no Android, no iPhone e no computador.
