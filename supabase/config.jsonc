@@ -289,6 +289,10 @@
       // ATIVE depois de configurar o SMTP próprio (o plano gratuito não aceita templates com o SMTP padrão).
       // // Templates em português, sem símbolo institucional (D-011a)
       // "template": {
+      //   "confirmation": {
+      //     "subject": "Seu código para confirmar o cadastro",
+      //     "content_path": "./supabase/templates/confirmation.html"
+      //   },
       //   "recovery": {
       //     "subject": "Seu código para redefinir a senha",
       //     "content_path": "./supabase/templates/recovery.html"
