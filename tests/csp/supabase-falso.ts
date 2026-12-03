@@ -4,6 +4,8 @@ import type { Page, Route } from '@playwright/test'
  * Simula o Supabase (Auth, REST e Storage) para testes que não podem tocar o projeto real.
  * Retorna uma função que lista respostas que NÃO vieram da simulação (deve ser vazia).
  */
+export const corposEnviados: string[] = []
+
 export async function simularSupabase(page: Page): Promise<() => string[]> {
   const escaparam: string[] = []
   page.on('response', (resp) => {
@@ -25,6 +27,7 @@ export async function simularSupabase(page: Page): Promise<() => string[]> {
     const req = r.request()
     const url = new URL(req.url())
     const metodo = req.method()
+    if (req.postData()) corposEnviados.push(`${metodo} ${url.pathname} ${req.postData()}`)
     if (metodo === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
     if (url.pathname.startsWith('/auth/v1/token')) return json(r, { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: agora + 3600, refresh_token: 'rt-falso', user: usuario })
     if (url.pathname.startsWith('/auth/v1/user')) return json(r, usuario)

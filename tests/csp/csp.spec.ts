@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { deflateSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { coletarViolacoes, simularSupabase } from './supabase-falso'
+import { coletarViolacoes, corposEnviados, simularSupabase } from './supabase-falso'
 
 /** PNG com ruído (> 400 KB) para passar pelo compressor de fotos. */
 function pngGrande(): string {
@@ -106,6 +106,19 @@ test('CSP: nenhuma violação nas telas e nas exportações (Supabase simulado)'
   await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible()
   await page.goto('./#/mais/configuracoes')
   await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Fazer backup (.json)' }).click()])
+
+  // modo IA: a chave fica só no aparelho e nunca vai ao servidor
+  const chave = 'sk-ant-chave-de-teste-123456'
+  await page.goto('./#/mais/configuracoes')
+  await page.locator('label', { hasText: 'Ativar respostas resumidas por IA' }).getByRole('switch').click()
+  await expect(page.getByText('A chave fica guardada só neste aparelho e é apagada ao sair. Configure-a em cada aparelho.')).toBeVisible()
+  await page.getByLabel('Chave da API (sk-ant-…)').fill(chave)
+  await page.getByLabel('Encerrar a sessão após inatividade (minutos)').fill('45') // força um envio da configuração
+  await expect.poll(() => corposEnviados.filter((c) => c.includes('/rest/v1/configuracoes')).length, { timeout: 15_000 }).toBeGreaterThan(0)
+  expect(corposEnviados.filter((c) => c.includes(chave) || c.includes('chaveIa')), 'a chave não pode ir ao servidor').toEqual([])
+  await page.goto('./#/duvidas')
+  await page.getByRole('button', { name: 'Qual o limite mensal?' }).click()
+  await expect(page.getByRole('button', { name: /Resumir com IA/ })).toBeVisible()
 
   // glosa e PDF da justificativa
   await page.goto('./#/mais/glosas')
