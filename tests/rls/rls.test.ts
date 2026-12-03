@@ -84,6 +84,14 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
     expect((await a.cli.from('recebimentos').insert({ valor: 1, data_recebimento: '2026-05-10', forma: 'pix' })).error).not.toBeNull() // forma inválida
   })
 
+  it('perfis: o dono altera só nome e onboarding_concluido (migração 20261203000000)', async () => {
+    expect((await a.cli.from('perfis').update({ nome: 'a2' }).eq('id', a.id).select('nome')).data?.[0]?.nome).toBe('a2')
+    expect((await a.cli.from('perfis').update({ onboarding_concluido: true }).eq('id', a.id)).error).toBeNull()
+    expect((await a.cli.from('perfis').update({ email: 'outro@example.com' }).eq('id', a.id)).error).not.toBeNull()
+    expect((await a.cli.from('perfis').update({ consentimento_lgpd_em: null }).eq('id', a.id)).error).not.toBeNull()
+    await a.cli.from('perfis').update({ nome: 'a' }).eq('id', a.id)
+  })
+
   it('outro usuário não insere linha em nome de A', async () => {
     const r = await b.cli.from('despesas').insert({ user_id: a.id, data_despesa: '2026-05-10', competencia: '2026-05', categoria: 'consultas', valor_pago: 1 })
     expect(r.error).not.toBeNull()
