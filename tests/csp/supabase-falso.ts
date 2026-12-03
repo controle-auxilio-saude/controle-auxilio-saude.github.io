@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import { VERSAO_POLITICA } from '../../src/features/privacidade/textos'
 
 /**
  * Simula o Supabase (Auth, REST e Storage) para testes que não podem tocar o projeto real.
@@ -6,7 +7,7 @@ import type { Page, Route } from '@playwright/test'
  */
 export const corposEnviados: string[] = []
 
-export async function simularSupabase(page: Page): Promise<() => string[]> {
+export async function simularSupabase(page: Page, opcoes: { politicaAceita?: boolean } = {}): Promise<() => string[]> {
   const escaparam: string[] = []
   page.on('response', (resp) => {
     if (/\.supabase\.co\//.test(resp.url()) && !resp.request().method().startsWith('OPTIONS') && resp.headers()['x-simulado'] !== '1') {
@@ -17,7 +18,7 @@ export async function simularSupabase(page: Page): Promise<() => string[]> {
   const agora = Math.floor(Date.now() / 1000)
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
   const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: uid, role: 'authenticated', aud: 'authenticated', exp: agora + 3600, iat: agora, email: 'teste@exemplo.test' })}.assinatura`
-  const usuario = { id: uid, aud: 'authenticated', role: 'authenticated', email: 'teste@exemplo.test', app_metadata: { provider: 'email' }, user_metadata: { nome: 'Pessoa Teste' }, created_at: new Date().toISOString() }
+  const usuario = { id: uid, aud: 'authenticated', role: 'authenticated', email: 'teste@exemplo.test', app_metadata: { provider: 'email' }, user_metadata: { nome: 'Pessoa Teste', ...(opcoes.politicaAceita === false ? {} : { versao_politica: VERSAO_POLITICA }) } as Record<string, unknown>, created_at: new Date().toISOString() }
   const perfil = { id: uid, nome: 'Pessoa Teste', email: 'teste@exemplo.test', consentimento_lgpd_em: new Date().toISOString(), onboarding_concluido: true, updated_at: new Date().toISOString() }
   // cabeçalhos CORS: o WebKit os exige também em respostas simuladas
   const cors = { 'x-simulado': '1', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS,HEAD', 'access-control-expose-headers': '*' }
@@ -30,7 +31,13 @@ export async function simularSupabase(page: Page): Promise<() => string[]> {
     if (req.postData()) corposEnviados.push(`${metodo} ${url.pathname} ${req.postData()}`)
     if (metodo === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
     if (url.pathname.startsWith('/auth/v1/token')) return json(r, { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: agora + 3600, refresh_token: 'rt-falso', user: usuario })
-    if (url.pathname.startsWith('/auth/v1/user')) return json(r, usuario)
+    if (url.pathname.startsWith('/auth/v1/user')) {
+      if (metodo === 'PUT') {
+        const corpo = (req.postDataJSON() ?? {}) as { data?: Record<string, unknown> }
+        if (corpo.data) usuario.user_metadata = { ...usuario.user_metadata, ...corpo.data }
+      }
+      return json(r, usuario)
+    }
     if (url.pathname.startsWith('/auth/v1/logout')) return r.fulfill({ status: 204, headers: cors })
     if (url.pathname.startsWith('/auth/v1/')) return json(r, {})
     if (url.pathname.startsWith('/storage/v1/')) return json(r, metodo === 'DELETE' ? [] : { Key: url.pathname, Id: 'x' })

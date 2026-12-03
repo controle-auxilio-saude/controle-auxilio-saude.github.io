@@ -8,6 +8,7 @@ import { migrarChaveIaAntiga } from '@/data/chaveIa'
 import { iniciarSyncAutomatico, sincronizar } from '@/data/sync'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from './auth/AuthProvider'
+import { aceitouPoliticaAtual } from './privacidade/textos'
 
 const NovaSenha = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.NovaSenha })))
 const AppShell = lazy(() => import('@/features/layout/AppShell').then((m) => ({ default: m.AppShell })))
@@ -28,6 +29,8 @@ const Beneficiarios = lazy(() => import('@/features/config/Beneficiarios'))
 const Configuracoes = lazy(() => import('@/features/config/Configuracoes'))
 const Perfil = lazy(() => import('@/features/config/Perfil'))
 const Recebimentos = lazy(() => import('@/features/recebimentos/Recebimentos'))
+const Politica = lazy(() => import('@/features/privacidade/Politica'))
+const Reconsentimento = lazy(() => import('@/features/privacidade/Reconsentimento'))
 const Assistente = lazy(() => import('@/features/onboarding/Assistente'))
 
 function Carregar({ children }: { children: ReactNode }) {
@@ -73,11 +76,14 @@ export default function AppAutenticado({ userId }: { userId: string }) {
 
 function Rotas() {
   const perfil = usePerfil()
-  const { recuperacao } = useAuth()
+  const { recuperacao, sessao } = useAuth()
   const { pathname } = useLocation()
   if (recuperacao) return <Carregar><NovaSenha /></Carregar>
+  // política nova: pede o aceite antes de continuar (liberados: política, backup e exclusão da conta)
+  const aceitou = aceitouPoliticaAtual(sessao?.user.user_metadata)
+  if (!aceitou && !['/privacidade', '/mais/configuracoes', '/mais/perfil'].includes(pathname)) return <Carregar><Reconsentimento /></Carregar>
   // primeiro uso: assistente (perfil e dependentes), que pode ser pulado
-  if (perfil && !perfil.onboarding_concluido && pathname !== '/boas-vindas') return <Navigate to="/boas-vindas" replace />
+  if (aceitou && perfil && !perfil.onboarding_concluido && pathname !== '/boas-vindas') return <Navigate to="/boas-vindas" replace />
   return (
     <Routes>
       <Route path="/boas-vindas" element={<Carregar><Assistente /></Carregar>} />
@@ -100,6 +106,7 @@ function Rotas() {
         <Route path="mais/beneficiarios" element={<Carregar><Beneficiarios /></Carregar>} />
         <Route path="mais/configuracoes" element={<Carregar><Configuracoes /></Carregar>} />
         <Route path="mais/perfil" element={<Carregar><Perfil /></Carregar>} />
+        <Route path="privacidade" element={<Carregar><Politica autenticado /></Carregar>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

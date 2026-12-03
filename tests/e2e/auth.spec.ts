@@ -21,6 +21,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   await page.getByLabel('Senha', { exact: true }).fill(SENHA)
   await page.getByLabel('Confirme a senha').fill(SENHA)
   await page.getByLabel('Consentimento LGPD').click()
+  await page.getByLabel('Consentimento transferência internacional').click()
   await page.getByRole('button', { name: 'Criar conta' }).click()
 
   // Conta ativa na hora (D-011): vai direto ao assistente de primeiro uso

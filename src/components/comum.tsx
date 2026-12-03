@@ -127,7 +127,12 @@ export function Vazio({ titulo, children }: { titulo: string; children?: ReactNo
 export { Carregando } from './Carregando'
 
 export function Rodape({ className }: { className?: string }) {
-  return <footer className={cn('px-4 py-4 text-center text-xs leading-relaxed text-muted-foreground', className)}>{AVISO_INDEPENDENTE}</footer>
+  return (
+    <footer className={cn('px-4 py-4 text-center text-xs leading-relaxed text-muted-foreground', className)}>
+      {AVISO_INDEPENDENTE}{' '}
+      <a href="#/privacidade" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">Política de Privacidade</a>
+    </footer>
+  )
 }
 
 export function Logo({ className }: { className?: string }) {

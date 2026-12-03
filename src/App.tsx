@@ -13,6 +13,7 @@ const Cadastro = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ d
 const EsqueciSenha = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.EsqueciSenha })))
 const ConfirmarEmail = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.ConfirmarEmail })))
 
+const Politica = lazy(() => import('@/features/privacidade/Politica'))
 const AppAutenticado = lazy(() => import('@/features/AppAutenticado'))
 
 function Carregar({ children }: { children: ReactNode }) {
@@ -34,6 +35,7 @@ function Rotas() {
           <Route path="/cadastro" element={<Cadastro />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/confirmar-email" element={<ConfirmarEmail />} />
+          <Route path="/privacidade" element={<Politica />} />
           <Route path="*" element={<Navigate to="/entrar" replace />} />
         </Routes>
       </Carregar>

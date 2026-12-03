@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { expect, type Page } from '@playwright/test'
 import { carregarEnv } from '../env'
+import { VERSAO_POLITICA } from '../../src/features/privacidade/textos'
 
 const env = carregarEnv()
 export const temSupabase = Boolean(env.VITE_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY)
@@ -11,7 +12,7 @@ export const emailTeste = (rotulo: string) => `e2e-${rotulo}-${Date.now()}-${Mat
 /** Cria um usuário já ativo (via chave administrativa) para os fluxos que não testam o cadastro. */
 export async function criarUsuario(nome = 'Pessoa Teste') {
   const email = emailTeste('fluxo')
-  const { error } = await admin().auth.admin.createUser({ email, password: SENHA, email_confirm: true, user_metadata: { nome, consentimento_lgpd: true } })
+  const { error } = await admin().auth.admin.createUser({ email, password: SENHA, email_confirm: true, user_metadata: { nome, consentimento_lgpd: true, versao_politica: VERSAO_POLITICA } })
   if (error) throw error
   return email
 }

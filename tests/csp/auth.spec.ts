@@ -1,5 +1,6 @@
 import { expect, test, type Route } from '@playwright/test'
 import { simularSupabase } from './supabase-falso'
+import { VERSAO_POLITICA } from '../../src/features/privacidade/textos'
 
 /**
  * Fluxos de autenticação do Lote 3 com o Supabase SIMULADO (nada chega à produção):
@@ -11,9 +12,15 @@ const SENHA_ATUAL = 'SenhaAtual123'
 
 test('cadastro exige 10+ com maiúscula, pede o código do e-mail e entra no app', async ({ page }) => {
   const naoSimuladas = await simularSupabase(page)
-  const usuario = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', email: 'novo@exemplo.test', user_metadata: { nome: 'Nova' }, identities: [] }
+  const usuario = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', email: 'novo@exemplo.test', user_metadata: { nome: 'Nova' } as Record<string, unknown>, identities: [] }
   let verificou = ''
-  await page.route(/\/auth\/v1\/signup/, (r) => json(r, usuario)) // confirmação ligada: sem sessão
+  let cadastro: { data?: Record<string, unknown> } = {}
+  await page.route(/\/auth\/v1\/signup/, (r) => {
+    // o Supabase guarda os metadados enviados no cadastro (inclusive a versão da política aceita)
+    cadastro = (r.request().postDataJSON() ?? {}) as typeof cadastro
+    Object.assign(usuario.user_metadata, cadastro.data)
+    return json(r, usuario) // confirmação ligada: sem sessão
+  })
   await page.route(/\/auth\/v1\/resend/, (r) => json(r, {}))
   await page.route(/\/auth\/v1\/verify/, async (r) => {
     verificou = r.request().postData() ?? ''
@@ -33,6 +40,7 @@ test('cadastro exige 10+ com maiúscula, pede o código do e-mail e entra no app
   await page.getByLabel('Senha', { exact: true }).fill('Senha12345')
   await page.getByLabel('Confirme a senha').fill('Senha12345')
   await page.getByLabel('Consentimento LGPD').click()
+  await page.getByLabel('Consentimento transferência internacional').click()
   await page.getByRole('button', { name: 'Criar conta' }).click()
 
   await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible()
@@ -43,6 +51,7 @@ test('cadastro exige 10+ com maiúscula, pede o código do e-mail e entra no app
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible({ timeout: 20_000 })
   expect(JSON.parse(verificou)).toMatchObject({ email: 'novo@exemplo.test', token: '123456', type: 'signup' })
+  expect(cadastro.data).toMatchObject({ consentimento_lgpd: true, versao_politica: VERSAO_POLITICA })
   expect(naoSimuladas()).toEqual([])
 })
 
@@ -95,5 +104,49 @@ test('troca de senha pede a senha atual e reautentica antes', async ({ page }) =
   await expect(page.getByText('Senha alterada.')).toBeVisible()
   expect(senhasTentadas).toEqual(['errada', SENHA_ATUAL])
   expect(novaSenhaEnviada).toBe('NovaSenha2026')
+  expect(naoSimuladas()).toEqual([])
+})
+
+test('conta antiga: pede o aceite da política nova; sem aceitar, só política, backup e exclusão', async ({ page }) => {
+  const naoSimuladas = await simularSupabase(page, { politicaAceita: false })
+  await page.goto('./#/entrar')
+  await page.getByLabel('E-mail').fill('antigo@exemplo.test')
+  await page.getByLabel('Senha', { exact: true }).fill('SenhaAntiga1')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { name: 'Atualizamos a Política de Privacidade' })).toBeVisible({ timeout: 20_000 })
+  // sem aceitar: não entra no app, mas lê a política e acessa backup/exclusão
+  await page.goto('./#/')
+  await expect(page.getByRole('heading', { name: 'Atualizamos a Política de Privacidade' })).toBeVisible()
+  await page.getByRole('link', { name: 'Ler a Política de Privacidade' }).click()
+  await expect(page.getByRole('heading', { name: 'Política de Privacidade' })).toBeVisible()
+  await expect(page.getByText('Estados Unidos').first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'diogo40123@gmail.com' }).first()).toHaveAttribute('href', 'mailto:diogo40123@gmail.com')
+  await page.goto('./#/mais/perfil')
+  await expect(page.getByRole('button', { name: 'Excluir minha conta e todos os dados' })).toBeVisible()
+  // aceitar
+  await page.goto('./#/')
+  const botao = page.getByRole('button', { name: 'Concordo e quero continuar' })
+  await page.getByLabel('Consentimento LGPD').click()
+  await expect(botao).toBeDisabled() // falta a transferência internacional
+  await page.getByLabel('Consentimento transferência internacional').click()
+  await botao.click()
+  await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible({ timeout: 20_000 })
+  expect(naoSimuladas()).toEqual([])
+})
+
+test('política acessível sem login e pelo rodapé; cadastro exige os dois consentimentos', async ({ page }) => {
+  const naoSimuladas = await simularSupabase(page)
+  await page.goto('./#/cadastro')
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Política de Privacidade' }).click()
+  await expect(page.getByRole('heading', { name: 'Política de Privacidade' })).toBeVisible()
+  await page.goto('./#/cadastro')
+  await page.getByLabel('Nome').fill('Fulano')
+  await page.getByLabel('E-mail').fill('fulano@exemplo.test')
+  await page.getByLabel('Senha', { exact: true }).fill('Senha12345')
+  await page.getByLabel('Confirme a senha').fill('Senha12345')
+  await page.getByLabel('Consentimento LGPD').click()
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page.getByText('É preciso concordar com o armazenamento dos dados nos Estados Unidos para usar o app.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ler a Política de Privacidade' })).toBeVisible()
   expect(naoSimuladas()).toEqual([])
 })

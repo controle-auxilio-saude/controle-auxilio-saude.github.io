@@ -12,6 +12,7 @@ import { comPrazo, SEM_RESPOSTA } from '@/lib/prazo'
 import { supabase, supabaseConfigurado } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
 import { AJUDA_SENHA, emailValido, forcaSenha, validarSenha } from './senha'
+import { TEXTO_CONSENTIMENTO_DADOS, TEXTO_CONSENTIMENTO_TRANSFERENCIA, VERSAO_POLITICA } from '../privacidade/textos'
 
 const base = () => `${window.location.origin}${import.meta.env.BASE_URL}`
 
@@ -149,6 +150,7 @@ export function Cadastro() {
   const [senha, setSenha] = useState('')
   const [confirma, setConfirma] = useState('')
   const [consentimento, setConsentimento] = useState(false)
+  const [consentTransferencia, setConsentTransferencia] = useState(false)
   const [tentou, setTentou] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -160,6 +162,7 @@ export function Cadastro() {
     senha: validarSenha(senha),
     confirma: confirma !== senha ? 'As senhas não conferem.' : null,
     consentimento: !consentimento ? 'É preciso autorizar o tratamento dos dados para usar o app.' : null,
+    transferencia: !consentTransferencia ? 'É preciso concordar com o armazenamento dos dados nos Estados Unidos para usar o app.' : null,
   }
   const valido = Object.values(erros).every((x) => !x)
 
@@ -173,7 +176,7 @@ export function Cadastro() {
     // volta sem sessão e o app abre a tela do código (D-030).
     let resp
     try {
-      resp = await comPrazo(supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim(), consentimento_lgpd: true } } }))
+      resp = await comPrazo(supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim(), consentimento_lgpd: true, versao_politica: VERSAO_POLITICA, politica_aceita_em: new Date().toISOString() } } }))
     } catch {
       setEnviando(false)
       return setErro(SEM_RESPOSTA)
@@ -203,13 +206,21 @@ export function Cadastro() {
           {(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}
         </Campo>
         <Campo rotulo="Confirme a senha" erro={mostrar('confirma')}>{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
-        <div className="grid gap-1">
+        {/* REVISÃO JURÍDICA — consentimentos específicos e destacados (LGPD, arts. 11, I; 14, § 1º; 33, VIII) */}
+        <fieldset className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <legend className="px-1 text-sm font-semibold">Consentimento (LGPD)</legend>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
             <Checkbox checked={consentimento} onCheckedChange={(v) => setConsentimento(Boolean(v))} className="mt-0.5 size-5" aria-label="Consentimento LGPD" />
-            <span>Autorizo o tratamento dos meus dados de saúde para uso neste aplicativo (LGPD)</span>
+            <span>{TEXTO_CONSENTIMENTO_DADOS}</span>
           </label>
           {mostrar('consentimento') && <p role="alert" className="text-sm text-destructive">{erros.consentimento}</p>}
-        </div>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <Checkbox checked={consentTransferencia} onCheckedChange={(v) => setConsentTransferencia(Boolean(v))} className="mt-0.5 size-5" aria-label="Consentimento transferência internacional" />
+            <span>{TEXTO_CONSENTIMENTO_TRANSFERENCIA}</span>
+          </label>
+          {mostrar('transferencia') && <p role="alert" className="text-sm text-destructive">{erros.transferencia}</p>}
+          <Link to="/privacidade" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4">Ler a Política de Privacidade</Link>
+        </fieldset>
         {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
         <Button type="submit" size="lg" disabled={enviando}>{enviando ? 'Criando…' : 'Criar conta'}</Button>
       </form>
