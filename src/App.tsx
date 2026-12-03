@@ -11,6 +11,7 @@ import { AvisoAtualizacao } from '@/features/layout/AvisoAtualizacao'
 const Entrar = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.Entrar })))
 const Cadastro = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.Cadastro })))
 const EsqueciSenha = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.EsqueciSenha })))
+const ConfirmarEmail = lazy(() => import('@/features/auth/TelasAuth').then((m) => ({ default: m.ConfirmarEmail })))
 
 const AppAutenticado = lazy(() => import('@/features/AppAutenticado'))
 
@@ -32,6 +33,7 @@ function Rotas() {
           <Route path="/entrar" element={<Entrar />} />
           <Route path="/cadastro" element={<Cadastro />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+          <Route path="/confirmar-email" element={<ConfirmarEmail />} />
           <Route path="*" element={<Navigate to="/entrar" replace />} />
         </Routes>
       </Carregar>

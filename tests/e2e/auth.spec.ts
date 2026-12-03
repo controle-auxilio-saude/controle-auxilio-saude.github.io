@@ -16,7 +16,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   await page.getByLabel('E-mail').fill(email)
   await page.getByLabel('Senha', { exact: true }).fill('fraca')
   await page.getByRole('button', { name: 'Criar conta' }).click()
-  await expect(page.getByText('Use pelo menos 8 caracteres.')).toBeVisible()
+  await expect(page.getByText('Use pelo menos 10 caracteres.')).toBeVisible()
   await expect(page.getByText('É preciso autorizar o tratamento dos dados')).toBeVisible()
   await page.getByLabel('Senha', { exact: true }).fill(SENHA)
   await page.getByLabel('Confirme a senha').fill(SENHA)

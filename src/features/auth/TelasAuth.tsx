@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Aviso, Campo, Logo, Rodape } from '@/components/comum'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { AVISO_INDEPENDENTE, NOME_APP } from '@/domain/avisos'
 import { comPrazo, SEM_RESPOSTA } from '@/lib/prazo'
 import { supabase, supabaseConfigurado } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
-import { emailValido, forcaSenha, validarSenha } from './senha'
+import { AJUDA_SENHA, emailValido, forcaSenha, validarSenha } from './senha'
 
 const base = () => `${window.location.origin}${import.meta.env.BASE_URL}`
 
@@ -80,6 +80,7 @@ export function Entrar() {
   const bloqueio = lerBloqueio()
   const bloqueado = bloqueio.ate > agora
   const motivo = sessionStorage.getItem('motivoSaida')
+  const navegarEntrar = useNavigate()
 
   useEffect(() => {
     if (motivo) sessionStorage.removeItem('motivoSaida')
@@ -103,6 +104,10 @@ export function Entrar() {
       return setErro(SEM_RESPOSTA)
     }
     setEnviando(false)
+    if (error?.code === 'email_not_confirmed') {
+      // conta criada mas ainda não confirmada: volta para a tela do código
+      return navegarEntrar(`/confirmar-email?email=${encodeURIComponent(email.trim())}`)
+    }
     if (error) {
       const falhas = bloqueio.falhas + 1
       localStorage.setItem('tentativasLogin', JSON.stringify({ falhas: falhas >= MAX_TENTATIVAS ? 0 : falhas, ate: falhas >= MAX_TENTATIVAS ? Date.now() + BLOQUEIO_MS : 0 }))
@@ -147,6 +152,7 @@ export function Cadastro() {
   const [tentou, setTentou] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const navegarCadastro = useNavigate()
 
   const erros = {
     nome: !nome.trim() ? 'Informe seu nome.' : null,
@@ -163,7 +169,8 @@ export function Cadastro() {
     if (!valido) return
     setEnviando(true)
     setErro(null)
-    // Cadastro sem confirmação por e-mail (D-011): a conta fica ativa e a sessão já volta.
+    // Sem confirmação de e-mail (D-011) a sessão já volta; com confirmação ligada no Supabase,
+    // volta sem sessão e o app abre a tela do código (D-030).
     let resp
     try {
       resp = await comPrazo(supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim(), consentimento_lgpd: true } } }))
@@ -173,9 +180,13 @@ export function Cadastro() {
     }
     const { data, error } = resp
     setEnviando(false)
+    if (!error && !data.session) {
+      // confirmação por e-mail ligada (ou e-mail já cadastrado: o Supabase responde igual, sem revelar)
+      return navegarCadastro(`/confirmar-email?email=${encodeURIComponent(email.trim())}`)
+    }
     if (error || !data.session) {
       // mensagem que não confirma se o e-mail já existe
-      setErro(error?.code === 'weak_password' ? 'Senha fraca: use 8 ou mais caracteres, com letras e números.' : 'Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou recupere a senha.')
+      setErro(error?.code === 'weak_password' ? `Senha fraca. ${AJUDA_SENHA}` : 'Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou recupere a senha.')
       return
     }
     toast.success('Conta criada. Bem-vindo(a)!')
@@ -188,7 +199,7 @@ export function Cadastro() {
       <form onSubmit={enviar} className="grid gap-4" noValidate>
         <Campo rotulo="Nome" erro={mostrar('nome')}>{(id) => <Input id={id} autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} required />}</Campo>
         <Campo rotulo="E-mail" erro={mostrar('email')}>{(id) => <Input id={id} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}</Campo>
-        <Campo rotulo="Senha" ajuda="Mínimo de 8 caracteres, com letra e número." erro={mostrar('senha')}>
+        <Campo rotulo="Senha" ajuda={AJUDA_SENHA} erro={mostrar('senha')}>
           {(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}
         </Campo>
         <Campo rotulo="Confirme a senha" erro={mostrar('confirma')}>{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
@@ -285,7 +296,7 @@ export function EsqueciSenha() {
               <Input id={id} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} className="text-center text-2xl tracking-[0.5em]" />
             )}
           </Campo>
-          <Campo rotulo="Nova senha" ajuda="Mínimo de 8 caracteres, com letra e número.">{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
+          <Campo rotulo="Nova senha" ajuda={AJUDA_SENHA}>{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
           <Campo rotulo="Confirme a nova senha">{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
           {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
           <Button type="submit" size="lg" disabled={enviando || codigo.length !== 6}>{enviando ? 'Salvando…' : 'Salvar nova senha'}</Button>
@@ -322,11 +333,68 @@ export function NovaSenha() {
   return (
     <Moldura titulo="Cadastrar nova senha">
       <form onSubmit={salvar} className="grid gap-4" noValidate>
-        <Campo rotulo="Nova senha" ajuda="Mínimo de 8 caracteres, com letra e número.">{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
+        <Campo rotulo="Nova senha" ajuda={AJUDA_SENHA}>{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
         <Campo rotulo="Confirme a nova senha">{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
         {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
         <Button type="submit" size="lg">Salvar nova senha</Button>
       </form>
+    </Moldura>
+  )
+}
+
+/**
+ * "Confirme seu e-mail": usada quando a confirmação de e-mail está ligada no Supabase (D-030).
+ * Código de 6 dígitos (template com {{ .Token }}) ou link do e-mail; reenvio com intervalo de 60 s.
+ */
+export function ConfirmarEmail() {
+  const [params] = useSearchParams()
+  const email = params.get('email') ?? ''
+  const [codigo, setCodigo] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const [espera, setEspera] = useState(60)
+  const navegar = useNavigate()
+
+  useEffect(() => {
+    if (espera <= 0) return
+    const t = setTimeout(() => setEspera(espera - 1), 1000)
+    return () => clearTimeout(t)
+  }, [espera])
+
+  async function confirmar(e: FormEvent) {
+    e.preventDefault()
+    setEnviando(true)
+    setErro(null)
+    const v = await comPrazo(supabase.auth.verifyOtp({ email, token: codigo, type: 'signup' })).catch(() => ({ error: new Error(SEM_RESPOSTA) }))
+    setEnviando(false)
+    if (v.error) return setErro('Código inválido ou expirado. Peça um novo código.')
+    toast.success('E-mail confirmado. Bem-vindo(a)!')
+  }
+
+  async function reenviar() {
+    setErro(null)
+    await comPrazo(supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: base() } })).catch(() => undefined)
+    setEspera(60)
+    toast.success('Se o e-mail estiver aguardando confirmação, um novo código foi enviado.')
+  }
+
+  return (
+    <Moldura titulo="Confirme seu e-mail">
+      <form onSubmit={confirmar} className="grid gap-4" noValidate>
+        <Aviso>Enviamos um código de confirmação para <strong>{email || 'o seu e-mail'}</strong>. Digite-o abaixo ou abra o link do e-mail neste aparelho.</Aviso>
+        <Campo rotulo="Código de confirmação">
+          {(id) => (
+            <Input id={id} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 8))} className="text-center text-2xl tracking-[0.5em]" />
+          )}
+        </Campo>
+        {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
+        <Button type="submit" size="lg" disabled={enviando || codigo.length < 6 || !email}>{enviando ? 'Confirmando…' : 'Confirmar'}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={espera > 0 || !email} onClick={() => void reenviar()}>{espera > 0 ? `Reenviar código (${espera}s)` : 'Reenviar código'}</Button>
+          <Button type="button" variant="ghost" onClick={() => navegar('/cadastro')}>Trocar e-mail</Button>
+        </div>
+      </form>
+      <Link to="/entrar" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Voltar para o login</Link>
     </Moldura>
   )
 }

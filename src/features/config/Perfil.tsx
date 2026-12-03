@@ -9,7 +9,7 @@ import { usePerfil } from '@/data/repositorio'
 import { comPrazo, SEM_RESPOSTA } from '@/lib/prazo'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import { emailValido, validarSenha } from '../auth/senha'
+import { AJUDA_SENHA, emailValido, validarSenha } from '../auth/senha'
 import { CampoSenha } from '../auth/TelasAuth'
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
@@ -149,7 +149,7 @@ export default function Perfil() {
       <Secao titulo="Senha">
         <form onSubmit={trocarSenha} className="grid gap-3">
           <Campo rotulo="Senha atual">{(id) => <CampoSenha id={id} valor={senhaAtual} aoMudar={setSenhaAtual} autoComplete="current-password" />}</Campo>
-          <Campo rotulo="Nova senha" ajuda="Mínimo de 8 caracteres, com letra e número.">{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
+          <Campo rotulo="Nova senha" ajuda={AJUDA_SENHA}>{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
           <Campo rotulo="Confirme a nova senha">{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
           <Button type="submit" disabled={!senha || !senhaAtual || trocando}>{trocando ? 'Alterando…' : 'Alterar senha'}</Button>
         </form>
