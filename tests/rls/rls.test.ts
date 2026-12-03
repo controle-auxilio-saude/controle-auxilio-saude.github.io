@@ -41,7 +41,7 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
     ).toBeNull()
     expect((await a.cli.from('limites').insert({ valor: 1300, inicio_vigencia: '2026-04-06' })).error).toBeNull()
     expect((await a.cli.from('recebimentos').insert({ valor: 1300, data_recebimento: '2026-05-10', forma: 'contracheque' })).error).toBeNull()
-    expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/nota.txt`, new Blob(['nota fiscal ficticia']), { contentType: 'text/plain' })).error).toBeNull()
+    expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/nota.png`, new Blob(['nota fiscal ficticia']), { contentType: 'image/png' })).error).toBeNull()
   }, 60_000)
 
   afterAll(async () => {
@@ -104,9 +104,17 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
 
   it('anexos: outro usuário não lista, não baixa e não grava na pasta de A', async () => {
     expect((await b.cli.storage.from('anexos').list(`${a.id}/${despesaA}`)).data ?? []).toHaveLength(0)
-    expect((await b.cli.storage.from('anexos').download(`${a.id}/${despesaA}/nota.txt`)).error).not.toBeNull()
-    expect((await b.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/invasor.txt`, new Blob(['x']))).error).not.toBeNull()
-    expect((await a.cli.storage.from('anexos').download(`${a.id}/${despesaA}/nota.txt`)).error).toBeNull()
+    expect((await b.cli.storage.from('anexos').download(`${a.id}/${despesaA}/nota.png`)).error).not.toBeNull()
+    expect((await b.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/invasor.png`, new Blob(['x']), { contentType: 'image/png' })).error).not.toBeNull()
+    expect((await a.cli.storage.from('anexos').download(`${a.id}/${despesaA}/nota.png`)).error).toBeNull()
+  })
+
+  it('anexos: o bucket recusa tipos fora da lista (migração 20261203000100)', async () => {
+    const svg = new Blob(['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'], { type: 'image/svg+xml' })
+    expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/x.svg`, svg, { contentType: 'image/svg+xml' })).error).not.toBeNull()
+    const pdf = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/nota.pdf`, pdf, { contentType: 'application/pdf' })).error).toBeNull()
+    await a.cli.storage.from('anexos').remove([`${a.id}/${despesaA}/nota.pdf`])
   })
 
   it('usuário anônimo (sem login) não lê nada', async () => {

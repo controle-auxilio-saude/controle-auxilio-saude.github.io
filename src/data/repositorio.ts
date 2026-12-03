@@ -47,12 +47,23 @@ export async function restaurar(tabela: TabelaSync, id: string) {
   agendarSync()
 }
 
+export class TipoNaoAceito extends Error {
+  nome: string
+  constructor(nome: string) {
+    super(`Tipo de arquivo não aceito: ${nome}`)
+    this.nome = nome
+  }
+}
+
 export async function anexarArquivo(despesaId: string, arquivo: Blob, nome: string): Promise<AnexoLocal> {
+  const { tipoDoAnexo } = await import('@/domain/anexos')
+  const mime = tipoDoAnexo(nome, arquivo.type)
+  if (!mime) throw new TipoNaoAceito(nome)
   const uid = usuarioDoBanco()
   const id = crypto.randomUUID()
   const seguro = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').slice(-80)
   const dados = await arquivo.arrayBuffer()
-  const a: AnexoLocal = { id, user_id: uid, despesa_id: despesaId, storage_path: `${uid}/${despesaId}/${id}-${seguro}`, nome, mime: arquivo.type || null, tamanho: arquivo.size, deleted: false, dados, _upload: 1, _dirty: marca() }
+  const a: AnexoLocal = { id, user_id: uid, despesa_id: despesaId, storage_path: `${uid}/${despesaId}/${id}-${seguro}`, nome, mime, tamanho: arquivo.size, deleted: false, dados, _upload: 1, _dirty: marca() }
   await banco().anexos.put(a)
   agendarSync()
   return a

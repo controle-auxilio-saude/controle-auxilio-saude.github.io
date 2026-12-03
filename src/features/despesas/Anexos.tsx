@@ -2,6 +2,7 @@ import { Camera, FileUp, Paperclip, Trash2 } from 'lucide-react'
 import { useRef } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ACCEPT_ANEXO, tipoDoAnexo } from '@/domain/anexos'
 import { excluir, useAnexos } from '@/data/repositorio'
 import { obterArquivo } from '@/data/sync'
 
@@ -23,13 +24,16 @@ function Seletores({ aoEscolher }: { aoEscolher: (fs: File[]) => void }) {
   const arquivo = useRef<HTMLInputElement>(null)
   const tratar = async (lista: FileList | null) => {
     if (!lista?.length) return
-    const prontos = await Promise.all([...lista].map(prepararArquivo))
+    const aceitos = [...lista].filter((f) => tipoDoAnexo(f.name, f.type))
+    for (const f of [...lista].filter((x) => !aceitos.includes(x))) toast.error(`"${f.name}" não foi anexado: use PDF ou foto (JPG, PNG, HEIC, WEBP…).`)
+    if (!aceitos.length) return
+    const prontos = await Promise.all(aceitos.map(prepararArquivo))
     aoEscolher(prontos)
   }
   return (
     <div className="flex flex-wrap gap-2">
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void tratar(e.target.files); e.target.value = '' }} aria-label="Tirar foto da nota" />
-      <input ref={arquivo} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={(e) => { void tratar(e.target.files); e.target.value = '' }} aria-label="Escolher arquivo" />
+      <input ref={arquivo} type="file" accept={ACCEPT_ANEXO} multiple className="hidden" onChange={(e) => { void tratar(e.target.files); e.target.value = '' }} aria-label="Escolher arquivo" />
       <Button type="button" variant="outline" onClick={() => camera.current?.click()}><Camera aria-hidden /> Foto da nota</Button>
       <Button type="button" variant="outline" onClick={() => arquivo.current?.click()}><FileUp aria-hidden /> Arquivo (PDF/imagem)</Button>
     </div>
