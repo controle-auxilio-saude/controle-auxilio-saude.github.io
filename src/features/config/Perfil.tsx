@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apagarBancoLocal, banco } from '@/data/db'
 import { usePerfil } from '@/data/repositorio'
+import { comPrazo, SEM_RESPOSTA } from '@/lib/prazo'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { emailValido, validarSenha } from '../auth/senha'
@@ -36,6 +37,8 @@ export default function Perfil() {
   const [novoEmail, setNovoEmail] = useState('')
   const [codigoEmail, setCodigoEmail] = useState('')
   const [aguardandoCodigo, setAguardandoCodigo] = useState(false)
+  const [senhaAtual, setSenhaAtual] = useState('')
+  const [trocando, setTrocando] = useState(false)
   const [senha, setSenha] = useState('')
   const [confirma, setConfirma] = useState('')
   const [excluirAberto, setExcluirAberto] = useState(false)
@@ -73,11 +76,22 @@ export default function Perfil() {
 
   async function trocarSenha(e: FormEvent) {
     e.preventDefault()
+    if (!senhaAtual) return toast.error('Informe a senha atual.')
     const erro = validarSenha(senha)
     if (erro) return toast.error(erro)
     if (senha !== confirma) return toast.error('As senhas não conferem.')
+    setTrocando(true)
+    // reautentica com a senha atual antes de trocar (igual à exclusão de conta)
+    const login = await comPrazo(supabase.auth.signInWithPassword({ email, password: senhaAtual })).catch(() => ({ error: new Error(SEM_RESPOSTA) }))
+    if (login.error) {
+      setTrocando(false)
+      // mensagem genérica: não diz se o problema foi a senha ou outra coisa
+      return toast.error('Não foi possível confirmar a senha atual.')
+    }
     const { error } = await supabase.auth.updateUser({ password: senha })
-    if (error) return toast.error('Não foi possível alterar a senha.')
+    setTrocando(false)
+    if (error) return toast.error('Não foi possível alterar a senha. Confira as regras da nova senha.')
+    setSenhaAtual('')
     setSenha('')
     setConfirma('')
     toast.success('Senha alterada.')
@@ -134,9 +148,10 @@ export default function Perfil() {
 
       <Secao titulo="Senha">
         <form onSubmit={trocarSenha} className="grid gap-3">
+          <Campo rotulo="Senha atual">{(id) => <CampoSenha id={id} valor={senhaAtual} aoMudar={setSenhaAtual} autoComplete="current-password" />}</Campo>
           <Campo rotulo="Nova senha" ajuda="Mínimo de 8 caracteres, com letra e número.">{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
           <Campo rotulo="Confirme a nova senha">{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
-          <Button type="submit" disabled={!senha}>Alterar senha</Button>
+          <Button type="submit" disabled={!senha || !senhaAtual || trocando}>{trocando ? 'Alterando…' : 'Alterar senha'}</Button>
         </form>
       </Secao>
 
