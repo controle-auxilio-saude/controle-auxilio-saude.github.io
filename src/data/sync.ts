@@ -37,16 +37,26 @@ export function agendarSync(ms = 800) {
 }
 
 const CAMPOS_LOCAIS = ['_dirty', '_upload', 'blob', 'dados', '_padrao']
-function paraServidor(linha: Record<string, unknown>) {
+
+/** Segredos que NUNCA vão ao servidor nem vêm dele (ex.: chave da API da Anthropic, dado antigo). */
+function semSegredos(tabela: string, linha: Record<string, unknown>): Record<string, unknown> {
+  if (tabela !== 'configuracoes' || !linha.preferencias || typeof linha.preferencias !== 'object') return linha
+  const { chaveIa: _remover, ...preferencias } = linha.preferencias as Record<string, unknown>
+  void _remover
+  return { ...linha, preferencias }
+}
+
+/** Linha como vai para o servidor: sem campos locais, sem updated_at (o servidor define) e sem segredos. */
+export function paraServidor(tabela: string, linha: Record<string, unknown>): Record<string, unknown> {
   const r: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(linha)) if (!CAMPOS_LOCAIS.includes(k) && k !== 'updated_at') r[k] = v
-  return r
+  return semSegredos(tabela, r)
 }
 
 const NUMERICOS = ['valor', 'valor_pago', 'valor_solicitado', 'valor_reembolsado', 'valor_glosado', 'valor_original', 'taxa_cambio']
-function doServidor(linha: Record<string, unknown>) {
+function doServidor(linha: Record<string, unknown>, tabela = '') {
   for (const k of NUMERICOS) if (linha[k] != null) linha[k] = Number(linha[k])
-  return linha
+  return semSegredos(tabela, linha)
 }
 
 export async function sincronizar(): Promise<void> {
@@ -140,7 +150,7 @@ async function enviarTabela(t: TabelaSync, uid: string) {
       if (noServidor) {
         for (const l of sujas.filter((x) => x.id !== noServidor.id)) await tabela.delete(l.id)
         const local = await tabela.get(noServidor.id)
-        if (!local) await tabela.put({ ...doServidor(noServidor), _dirty: 0 })
+        if (!local) await tabela.put({ ...doServidor(noServidor, t), _dirty: 0 })
         sujas = sujas.filter((x) => x.id === noServidor.id)
         if (sujas.length === 0) return
       }
@@ -160,7 +170,7 @@ async function enviarTabela(t: TabelaSync, uid: string) {
     const { data, error } = await comPrazo(
       supabase
         .from(t)
-        .upsert(sujas.map((l) => paraServidor({ ...l, user_id: uid })))
+        .upsert(sujas.map((l) => paraServidor(t, { ...l, user_id: uid })))
         .select(),
     )
     if (error) throw new Error(`push ${t}`)
@@ -170,7 +180,7 @@ async function enviarTabela(t: TabelaSync, uid: string) {
         const enviada = sujas.find((s) => s.id === srv.id)
         // só limpa se não houve nova alteração local durante o envio
         if (local && enviada && local._dirty === enviada._dirty) {
-          await tabela.put({ ...local, ...doServidor(srv), _dirty: 0, _upload: 0 })
+          await tabela.put({ ...semSegredos(t, local), ...doServidor(srv, t), _dirty: 0, _upload: 0 })
         }
       }
     })
@@ -217,7 +227,7 @@ async function receberTabela(t: TabelaSync) {
           if (!srv.deleted) await descartarPadraoEquivalente(tabela, t, srv)
           const local = await tabela.get(srv.id)
           if (local?._dirty) continue
-          await tabela.put({ ...(local ?? {}), ...doServidor(srv), _dirty: 0 })
+          await tabela.put({ ...(local ? semSegredos(t, local) : {}), ...doServidor(srv, t), _dirty: 0 })
           if (srv.updated_at > maior) maior = srv.updated_at
         }
       })

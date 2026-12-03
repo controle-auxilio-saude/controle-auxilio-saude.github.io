@@ -4,6 +4,7 @@ import { Carregando } from '@/components/Carregando'
 import { ErroCarregamento } from '@/components/ErroCarregamento'
 import { abrirBanco, banco } from '@/data/db'
 import { garantirPadroes, usePerfil } from '@/data/repositorio'
+import { migrarChaveIaAntiga } from '@/data/chaveIa'
 import { iniciarSyncAutomatico, sincronizar } from '@/data/sync'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from './auth/AuthProvider'
@@ -61,7 +62,10 @@ export default function AppAutenticado({ userId }: { userId: string }) {
     void supabase.from('perfis').select('*').maybeSingle().then(({ data }) => data && banco().perfil.put(data))
     // padrões locais na hora (app utilizável offline); a sincronização baixa primeiro e descarta
     // os padrões deste aparelho se a conta já tiver os seus na nuvem (vários aparelhos, sem duplicar)
-    void garantirPadroes().then(() => sincronizar())
+    void migrarChaveIaAntiga()
+      .catch(() => undefined)
+      .then(() => garantirPadroes())
+      .then(() => sincronizar())
     return iniciarSyncAutomatico()
   }, [userId])
   return <Rotas />

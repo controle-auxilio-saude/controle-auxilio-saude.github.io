@@ -11,6 +11,7 @@ import { AVISO_IRPF, tabelaIrpf } from '@/domain/irpf'
 import { AVISO_ACUMULA_NO_ANO, AVISO_DATA_INICIAL, AVISO_LIMITE_PADRAO } from '@/domain/limites'
 import type { Configuracoes as Config, Limite } from '@/domain/tipos'
 import { gerarBackup, restaurarBackup } from '@/data/backup'
+import { salvarChaveIa, useChaveIa } from '@/data/chaveIa'
 import { carregarDemo, removerDemo } from '@/data/demo'
 import { excluir, salvar, useAdicionais, useConfig, useLimites } from '@/data/repositorio'
 import { usuarioDoBanco } from '@/data/db'
@@ -37,6 +38,7 @@ export default function Configuracoes() {
   const atualizar = (p: Partial<Config>) => config && void salvar('configuracoes', { ...config, ...p })
   const prefs = config?.preferencias ?? {}
   const irpf = tabelaIrpf(config)
+  const chaveIa = useChaveIa()
 
   return (
     <>
@@ -118,10 +120,12 @@ export default function Configuracoes() {
           <Switch checked={Boolean(prefs.iaAtiva)} onCheckedChange={(v) => atualizar({ preferencias: { ...prefs, iaAtiva: Boolean(v) } })} />
           Ativar respostas resumidas por IA (Anthropic)
         </label>
-        <Aviso>Usa a sua própria chave da API da Anthropic. Só a pergunta e os trechos das normas são enviados; nunca os seus dados de despesas. A IA é instruída a responder apenas com base nos trechos, com citação, e a dizer "não consta" quando faltar informação. A chave fica guardada na sua conta deste app.</Aviso>
+        <Aviso>Usa a sua própria chave da API da Anthropic. Só a pergunta e os trechos das normas são enviados; nunca os seus dados de despesas. A IA é instruída a responder apenas com base nos trechos, com citação, e a dizer "não consta" quando faltar informação.</Aviso>
+        <Aviso nivel="aviso">A chave fica guardada só neste aparelho e é apagada ao sair. Configure-a em cada aparelho.</Aviso>
         {prefs.iaAtiva && (
           <>
-            <Campo rotulo="Chave da API (sk-ant-…)">{(id) => <Input id={id} type="password" autoComplete="off" value={prefs.chaveIa ?? ''} onChange={(e) => atualizar({ preferencias: { ...prefs, chaveIa: e.target.value.trim() } })} />}</Campo>
+            <Campo rotulo="Chave da API (sk-ant-…)">{(id) => <Input id={id} type="password" autoComplete="off" spellCheck={false} value={chaveIa} onChange={(e) => void salvarChaveIa(e.target.value)} />}</Campo>
+            {chaveIa && <Button variant="outline" onClick={() => void salvarChaveIa('')}>Remover a chave deste aparelho</Button>}
             <Campo rotulo="Modelo" ajuda={`Padrão: ${MODELO_PADRAO}`}>{(id) => <Input id={id} value={prefs.modeloIa ?? ''} placeholder={MODELO_PADRAO} onChange={(e) => atualizar({ preferencias: { ...prefs, modeloIa: e.target.value.trim() } })} />}</Campo>
           </>
         )}

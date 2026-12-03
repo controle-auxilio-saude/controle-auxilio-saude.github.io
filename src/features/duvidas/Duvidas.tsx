@@ -5,6 +5,7 @@ import { Aviso, Cabecalho, Carregando } from '@/components/comum'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useChaveIa } from '@/data/chaveIa'
 import { useConfig } from '@/data/repositorio'
 import { AVISOS_TEMA, avisosDaPergunta, NAO_CONSTA, PERGUNTAS_RAPIDAS } from '@/knowledge/avisos'
 import { responder, type Resposta } from '@/knowledge/busca'
@@ -34,7 +35,8 @@ export default function Duvidas() {
   const [resposta, setResposta] = useState<(Resposta & { pergunta: string; avisos: typeof AVISOS_TEMA }) | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [ia, setIa] = useState<{ texto?: string; erro?: string; carregando?: boolean } | null>(null)
-  const iaAtiva = Boolean(config?.preferencias?.iaAtiva && config.preferencias.chaveIa)
+  const chaveIa = useChaveIa()
+  const iaAtiva = Boolean(config?.preferencias?.iaAtiva && chaveIa)
 
   useEffect(() => {
     void obterIndice()
@@ -52,11 +54,11 @@ export default function Duvidas() {
   }
 
   async function perguntarIa() {
-    if (!resposta || !config?.preferencias?.chaveIa) return
+    if (!resposta || !chaveIa) return
     setIa({ carregando: true })
     const { perguntarIA, mensagemErroIA } = await import('@/knowledge/ia')
     try {
-      setIa({ texto: await perguntarIA(config.preferencias.chaveIa, resposta.pergunta, resposta.resultados, config.preferencias.modeloIa || undefined) })
+      setIa({ texto: await perguntarIA(chaveIa, resposta.pergunta, resposta.resultados, config?.preferencias?.modeloIa || undefined) })
     } catch (e) {
       setIa({ erro: mensagemErroIA(e) })
     }

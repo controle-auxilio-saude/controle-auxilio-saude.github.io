@@ -33,6 +33,12 @@ export async function restaurarBackup(arquivo: File): Promise<ResultadoRestaurac
       }
       const anexosSemArquivo = t === 'anexos' ? lista.filter((a) => String(a.storage_path ?? '').startsWith(`${uid}/`)) : lista
       for (const l of anexosSemArquivo) {
+        // backup antigo pode trazer a chave da API em preferencias: nunca restaura segredo
+        if (t === 'configuracoes' && l.preferencias && typeof l.preferencias === 'object') {
+          const { chaveIa: _remover, ...prefs } = l.preferencias as Record<string, unknown>
+          void _remover
+          l.preferencias = prefs
+        }
         await db.table(t).put({ ...l, user_id: uid, _dirty: marca })
         linhas++
       }

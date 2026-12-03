@@ -112,7 +112,8 @@ export interface Configuracoes extends Linha {
   data_inicial: string | null
   ano_base_ir: number | null
   irpf: Record<string, { dedutibilidade?: 'sim' | 'nao' | 'verificar'; codigo?: string; observacao?: string }>
-  preferencias: { tema?: 'sistema' | 'claro' | 'escuro'; inatividadeMin?: number; chaveIa?: string; iaAtiva?: boolean; modeloIa?: string; excedenteAcumulaNoAno?: boolean }
+  /** A chave da API da Anthropic NÃO fica aqui: só no aparelho (src/data/chaveIa.ts). */
+  preferencias: { tema?: 'sistema' | 'claro' | 'escuro'; inatividadeMin?: number; iaAtiva?: boolean; modeloIa?: string; excedenteAcumulaNoAno?: boolean }
 }
 
 export interface ModeloMapeamento extends Linha {
