@@ -16,7 +16,8 @@
     "predev": "npm run indice",
     "prebuild": "npm run indice",
     "pretest": "npm run indice",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:csp": "playwright test -c playwright.csp.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

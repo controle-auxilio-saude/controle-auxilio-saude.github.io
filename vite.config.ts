@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { cspNoBuild } from './csp.ts'
 
 // GitHub Pages publica em https://<usuario>.github.io/<repositorio>/ — o base vem de VITE_BASE (D-010).
 const base = process.env.VITE_BASE ?? '/'
@@ -11,6 +12,7 @@ const base = process.env.VITE_BASE ?? '/'
 export default defineConfig({
   base,
   plugins: [
+    cspNoBuild(),
     react(),
     tailwindcss(),
     VitePWA({

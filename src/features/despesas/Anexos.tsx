@@ -10,7 +10,9 @@ export async function prepararArquivo(f: File): Promise<File> {
   if (!f.type.startsWith('image/') || f.size < 400_000) return f
   const { default: comprimir } = await import('browser-image-compression')
   try {
-    return await comprimir(f, { maxSizeMB: 1, maxWidthOrHeight: 2200, useWebWorker: true, initialQuality: 0.85 })
+    // useWebWorker: false — com worker, a biblioteca baixa o próprio código de um CDN externo
+    // (cdn.jsdelivr.net), o que exigiria liberar script de terceiro na CSP e avisaria o CDN a cada anexo.
+    return await comprimir(f, { maxSizeMB: 1, maxWidthOrHeight: 2200, useWebWorker: false, initialQuality: 0.85 })
   } catch {
     return f
   }
