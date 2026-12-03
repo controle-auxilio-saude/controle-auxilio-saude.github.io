@@ -1,6 +1,7 @@
 import { CATEGORIAS, subcategoriasDa, type CategoriaId } from '@/domain/categorias'
 import { classificar } from '@/domain/classificacao'
 import { competenciaDe, lerData } from '@/domain/datas'
+import { erroCpfCnpj, formatarCpfCnpj } from '@/domain/documentos'
 import { lerValor } from '@/domain/dinheiro'
 import { novaDespesa } from '@/domain/fabrica'
 import { ORDEM_STATUS, STATUS } from '@/domain/status'
@@ -109,6 +110,12 @@ export function montarDespesas(tabela: Tabela, mapa: Mapeamento, ctx: { userId: 
     const dep = nomeBenef && !['titular', 'eu', 'proprio'].includes(nomeBenef) ? ctx.dependentes.find((d) => norm(d.nome) === nomeBenef || norm(d.nome).startsWith(nomeBenef)) : undefined
     if (nomeBenef && !['titular', 'eu', 'proprio'].includes(nomeBenef) && !dep) erros.push(`Beneficiário "${val(linha, 'beneficiario')}" não cadastrado (será lançado como titular)`)
 
+    // CPF/CNPJ do prestador que não existe não é aceito: a despesa entra sem o documento, com aviso
+    const docLido = String(val(linha, 'prestador_doc') ?? '').trim()
+    const errDoc = erroCpfCnpj(docLido)
+    if (errDoc) erros.push(`${errDoc} (${docLido}) — a despesa entra sem o CPF/CNPJ`)
+    const prestadorDoc = docLido && !errDoc ? formatarCpfCnpj(docLido) : null
+
     const compTexto = String(val(linha, 'competencia') ?? '')
     const compLida = compTexto.match(/^(\d{4})-(\d{2})/)?.[0] ?? (compTexto.match(/^(\d{1,2})\/(\d{4})$/) ? `${compTexto.split('/')[1]}-${compTexto.split('/')[0].padStart(2, '0')}` : null)
 
@@ -120,7 +127,7 @@ export function montarDespesas(tabela: Tabela, mapa: Mapeamento, ctx: { userId: 
       categoria: categoria ?? 'consultas',
       subcategoria,
       prestador_nome: prestador,
-      prestador_doc: String(val(linha, 'prestador_doc') ?? '').trim() || null,
+      prestador_doc: prestadorDoc,
       numero_documento: String(val(linha, 'numero_documento') ?? '').trim() || null,
       beneficiario_id: dep?.id ?? null,
       valor_solicitado: lerValor(val(linha, 'valor_solicitado') as string | number | null),

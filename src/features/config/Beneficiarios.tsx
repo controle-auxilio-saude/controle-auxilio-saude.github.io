@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { formatarData, hojeISO, idadeEm } from '@/domain/datas'
+import { ANO_MINIMO_NASCIMENTO, erroCnpj, erroCpf, erroDataNascimento, formatarCnpj, formatarCpf } from '@/domain/documentos'
 import { SITUACOES_TITULAR, TIPOS_DEPENDENTE, validarDependente } from '@/domain/dependentes'
 import type { Dependente, Parentesco, SituacaoTitular, Titular, TipoDependente } from '@/domain/tipos'
 import { PARENTESCOS, ROTULO_PARENTESCO } from '@/domain/parentesco'
@@ -15,12 +16,18 @@ import { Select } from '../despesas/FormDespesa'
 
 export function FormTitular({ titular, aoSalvar }: { titular: Titular; aoSalvar?: () => void }) {
   const [t, setT] = useState(titular)
+  const errCpf = erroCpf(t.cpf)
+  const cnpjs = t.cnpjs_vinculados.map((c) => c.trim()).filter(Boolean)
+  const cnpjInvalido = cnpjs.find((c) => erroCnpj(c))
+  const errCnpjs = cnpjInvalido ? `${erroCnpj(cnpjInvalido)} (${cnpjInvalido})` : null
   return (
     <form
       className="grid gap-4"
+      noValidate
       onSubmit={async (e) => {
         e.preventDefault()
-        await salvar('titulares', { ...t, cnpjs_vinculados: t.cnpjs_vinculados.filter(Boolean) })
+        if (errCpf || errCnpjs) return toast.error('Corrija o CPF/CNPJ antes de salvar.')
+        await salvar('titulares', { ...t, cpf: t.cpf ? formatarCpf(t.cpf) : null, cnpjs_vinculados: cnpjs.map(formatarCnpj) })
         toast.success('Dados do titular salvos.')
         aoSalvar?.()
       }}
@@ -34,8 +41,8 @@ export function FormTitular({ titular, aoSalvar }: { titular: Titular; aoSalvar?
           )}
         </Campo>
         <Campo rotulo="Matrícula (opcional)">{(id) => <Input id={id} inputMode="numeric" value={t.matricula ?? ''} onChange={(e) => setT({ ...t, matricula: e.target.value || null })} />}</Campo>
-        <Campo rotulo="CPF (opcional)" ajuda="Usado no relatório de IR e para alertar se o prestador for você mesmo.">{(id) => <Input id={id} inputMode="numeric" value={t.cpf ?? ''} onChange={(e) => setT({ ...t, cpf: e.target.value || null })} />}</Campo>
-        <Campo rotulo="CNPJs de empresas suas, do cônjuge ou de dependentes (opcional)" ajuda="Separe por vírgula. Serviço prestado por essas empresas não é ressarcido (FAQ, art. 21 da Portaria DGP/PF 3.255/2026).">
+        <Campo rotulo="CPF (opcional)" ajuda="Usado no relatório de IR e para alertar se o prestador for você mesmo." erro={errCpf}>{(id) => <Input id={id} inputMode="numeric" autoComplete="off" maxLength={14} aria-invalid={Boolean(errCpf)} value={t.cpf ?? ''} onChange={(e) => setT({ ...t, cpf: formatarCpf(e.target.value) || null })} />}</Campo>
+        <Campo rotulo="CNPJs de empresas suas, do cônjuge ou de dependentes (opcional)" ajuda="Separe por vírgula. Serviço prestado por essas empresas não é ressarcido (FAQ, art. 21 da Portaria DGP/PF 3.255/2026)." erro={errCnpjs}>
           {(id) => <Input id={id} value={t.cnpjs_vinculados.join(', ')} onChange={(e) => setT({ ...t, cnpjs_vinculados: e.target.value.split(',').map((x) => x.trim()) })} />}
         </Campo>
       </div>
@@ -56,12 +63,17 @@ export function FormTitular({ titular, aoSalvar }: { titular: Titular; aoSalvar?
 function FormDependente({ inicial, situacao, aoFechar }: { inicial: Dependente; situacao: SituacaoTitular; aoFechar: () => void }) {
   const [d, setD] = useState(inicial)
   const avisos = validarDependente(d, situacao)
+  const hoje = hojeISO()
+  const errCpf = erroCpf(d.cpf)
+  const errNasc = erroDataNascimento(d.data_nascimento, hoje)
   return (
     <form
       className="grid gap-4"
+      noValidate
       onSubmit={async (e) => {
         e.preventDefault()
         if (!d.nome.trim()) return toast.error('Informe o nome.')
+        if (errCpf || errNasc) return toast.error('Corrija o CPF e a data de nascimento antes de salvar.')
         await salvar('dependentes', d)
         toast.success('Dependente salvo.')
         aoFechar()
@@ -87,8 +99,8 @@ function FormDependente({ inicial, situacao, aoFechar }: { inicial: Dependente; 
         )}
       </Campo>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="CPF">{(id) => <Input id={id} inputMode="numeric" value={d.cpf ?? ''} onChange={(e) => setD({ ...d, cpf: e.target.value || null })} />}</Campo>
-        <Campo rotulo="Data de nascimento">{(id) => <Input id={id} type="date" value={d.data_nascimento ?? ''} onChange={(e) => setD({ ...d, data_nascimento: e.target.value || null })} />}</Campo>
+        <Campo rotulo="CPF" erro={errCpf}>{(id) => <Input id={id} inputMode="numeric" autoComplete="off" maxLength={14} aria-invalid={Boolean(errCpf)} value={d.cpf ?? ''} onChange={(e) => setD({ ...d, cpf: formatarCpf(e.target.value) || null })} />}</Campo>
+        <Campo rotulo="Data de nascimento" erro={errNasc}>{(id) => <Input id={id} type="date" min={`${ANO_MINIMO_NASCIMENTO}-01-01`} max={hoje} aria-invalid={Boolean(errNasc)} value={d.data_nascimento ?? ''} onChange={(e) => setD({ ...d, data_nascimento: e.target.value || null })} />}</Campo>
       </div>
       {(d.tipo === 'filho' || d.tipo === 'enteado_tutelado_guarda') && (
         <div className="grid gap-1">

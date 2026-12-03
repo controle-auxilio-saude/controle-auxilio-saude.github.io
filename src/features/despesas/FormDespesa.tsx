@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { CATEGORIAS, getSubcategoria, subcategoriasDa, type CategoriaId } from '@/domain/categorias'
 import { montarChecklist } from '@/domain/checklist'
 import { competenciaDe } from '@/domain/datas'
+import { erroCpfCnpj, formatarCpfCnpj } from '@/domain/documentos'
 import { lerValor, subtrair } from '@/domain/dinheiro'
 import { gerarObservacao } from '@/domain/observacao'
 import { GLOSA_DESCRICAO, ORDEM_STATUS, STATUS } from '@/domain/status'
@@ -59,6 +60,7 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
   async function enviar(e: FormEvent) {
     e.preventDefault()
     if (!d.valor_pago || d.valor_pago <= 0) return toast.error('Informe o valor pago.')
+    if (erroCpfCnpj(d.prestador_doc)) return toast.error('Corrija o CPF/CNPJ do prestador antes de salvar.')
     setSalvando(true)
     await aoSalvar({ ...d, beneficiario_id: await resolverBeneficiario(benef) }, arquivos)
     setSalvando(false)
@@ -126,7 +128,7 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
       <Secao titulo="Prestador e documento" aberta={salva}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Nome do prestador">{(id) => <Input id={id} value={d.prestador_nome ?? ''} onChange={(e) => up({ prestador_nome: e.target.value || null })} autoComplete="off" />}</Campo>
-          <Campo rotulo="CPF/CNPJ do prestador">{(id) => <Input id={id} inputMode="numeric" value={d.prestador_doc ?? ''} onChange={(e) => up({ prestador_doc: e.target.value || null })} />}</Campo>
+          <Campo rotulo="CPF/CNPJ do prestador" erro={erroCpfCnpj(d.prestador_doc)}>{(id) => <Input id={id} inputMode="numeric" autoComplete="off" maxLength={18} aria-invalid={Boolean(erroCpfCnpj(d.prestador_doc))} value={d.prestador_doc ?? ''} onChange={(e) => up({ prestador_doc: formatarCpfCnpj(e.target.value) || null })} />}</Campo>
           <Campo rotulo="Pessoa física ou jurídica">
             {(id) => (
               <Select id={id} value={d.prestador_tipo ?? ''} onChange={(e) => up({ prestador_tipo: (e.target.value || null) as Despesa['prestador_tipo'] })}>

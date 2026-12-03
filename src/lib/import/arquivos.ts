@@ -56,7 +56,7 @@ export function linhasFicticias(n = 20, ano = 2026): Array<Array<string | number
     const mes = (i % 9) + 4
     const dia = (i % 27) + 1
     const valor = 50 + i * 17.35
-    return [`${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`, Math.round(valor * 100) / 100, prest, `00.000.000/0001-${String(10 + (i % base.length)).padStart(2, '0')}`, `NF-${1000 + i}`, cat, desc, benef, '', '', '', 'Lançada', '']
+    return [`${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`, Math.round(valor * 100) / 100, prest, '', `NF-${1000 + i}`, cat, desc, benef, '', '', '', 'Lançada', '']
   })
 }
 

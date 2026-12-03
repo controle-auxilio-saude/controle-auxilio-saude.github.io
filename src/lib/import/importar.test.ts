@@ -16,6 +16,7 @@ describe('importação de planilha', () => {
     const r = montarDespesas(tabela, mapa, ctx)
     expect(r).toHaveLength(20)
     expect(r.every((l) => l.erros.length === 0 && !l.duplicata)).toBe(true)
+    expect(r.every((l) => l.despesa.prestador_doc === null)).toBe(true) // modelo de exemplo vem sem CNPJ
     const esperado = linhasFicticias()
     r.forEach((l, i) => {
       const [data, valor, prest, , nf] = esperado[i] as [string, number, string, string, string]
@@ -55,26 +56,37 @@ describe('importação de planilha', () => {
   })
 })
 
+describe('CPF/CNPJ inválido na importação', () => {
+  it('não aceita o documento que não existe: a despesa entra sem ele, com aviso', () => {
+    const t = { cabecalhos: ['Data', 'Valor', 'Prestador', 'CNPJ'], linhas: [['05/03/2026', '100,00', 'Lab A', '11.222.333/0001-80'], ['06/03/2026', '50,00', 'Lab B', '11222333000181'], ['07/03/2026', '20,00', 'Dr. C', '123.456.789-00']] }
+    const r = montarDespesas(t, detectarMapeamento(t.cabecalhos), ctx)
+    expect(r.map((l) => l.despesa.prestador_doc)).toEqual([null, '11.222.333/0001-81', null])
+    expect(r[0].erros[0]).toMatch(/CNPJ inválido.*entra sem o CPF\/CNPJ/)
+    expect(r[2].erros[0]).toMatch(/CPF inválido/)
+    expect(r[1].erros).toEqual([])
+  })
+})
+
 describe('importação de Word (.docx)', () => {
   it('tabela do Word', async () => {
     const cel = (t: string) => new TableCell({ children: [new Paragraph(t)] })
     const linha = (...c: string[]) => new TableRow({ children: c.map(cel) })
     const doc = new Document({
-      sections: [{ children: [new Paragraph('Minhas despesas'), new Table({ rows: [linha('Data', 'Valor', 'Prestador', 'CNPJ'), linha('10/05/2026', 'R$ 300,00', 'Laboratório Alfa', '12.345.678/0001-90'), linha('11/05/2026', 'R$ 45,50', 'Drogaria Beta', '98.765.432/0001-10')] })] }],
+      sections: [{ children: [new Paragraph('Minhas despesas'), new Table({ rows: [linha('Data', 'Valor', 'Prestador', 'CNPJ'), linha('10/05/2026', 'R$ 300,00', 'Laboratório Alfa', '11.222.333/0001-81'), linha('11/05/2026', 'R$ 45,50', 'Drogaria Beta', '04.527.060/0001-18')] })] }],
     })
     const tabela = await lerWord(await (await Packer.toBlob(doc)).arrayBuffer())
     const r = montarDespesas(tabela, detectarMapeamento(tabela.cabecalhos), ctx)
     expect(r.map((l) => [l.despesa.data_despesa, l.despesa.valor_pago, l.despesa.categoria, l.despesa.prestador_doc])).toEqual([
-      ['2026-05-10', 300, 'exames', '12.345.678/0001-90'],
-      ['2026-05-11', 45.5, 'medicamentos', '98.765.432/0001-10'],
+      ['2026-05-10', 300, 'exames', '11.222.333/0001-81'],
+      ['2026-05-11', 45.5, 'medicamentos', '04.527.060/0001-18'],
     ])
   })
 
   it('texto livre: data, valor, CPF/CNPJ e prestador por expressão regular', () => {
-    const t = extrairDeTexto('Consulta Dr. João Silva CPF 123.456.789-00 em 03/02/2026 no valor de R$ 350,00\nlinha sem dados\n15/02/2026 - Ótica Visão - NF 4455 - R$ 1.200,00')
+    const t = extrairDeTexto('Consulta Dr. João Silva CPF 529.982.247-25 em 03/02/2026 no valor de R$ 350,00\nlinha sem dados\n15/02/2026 - Ótica Visão - NF 4455 - R$ 1.200,00')
     const r = montarDespesas(t, detectarMapeamento(t.cabecalhos), ctx)
     expect(r.map((l) => [l.despesa.data_despesa, l.despesa.valor_pago, l.despesa.prestador_doc, l.despesa.numero_documento, l.despesa.categoria])).toEqual([
-      ['2026-02-03', 350, '123.456.789-00', null, 'consultas'],
+      ['2026-02-03', 350, '529.982.247-25', null, 'consultas'],
       ['2026-02-15', 1200, null, '4455', 'oculos'],
     ])
     expect(r[1].despesa.prestador_nome).toBe('Ótica Visão')

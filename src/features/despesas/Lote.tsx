@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { CATEGORIAS, subcategoriasDa, type CategoriaId } from '@/domain/categorias'
 import { competenciaDe, hojeISO, nomeCompetencia } from '@/domain/datas'
+import { erroCpfCnpj, formatarCpfCnpj } from '@/domain/documentos'
 import { somar } from '@/domain/dinheiro'
 import { novaDespesa } from '@/domain/fabrica'
 import { gerarObservacao } from '@/domain/observacao'
@@ -48,7 +49,7 @@ export default function Lote() {
           <Campo rotulo="Categoria">{(id) => <Select id={id} value={categoria} onChange={(e) => { const c = e.target.value as CategoriaId; setCategoria(c); setSub(subcategoriasDa(c)[0].id) }}>{CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>}</Campo>
           <Campo rotulo="Tipo (linha da Matriz)">{(id) => <Select id={id} value={subcategoria} onChange={(e) => setSub(e.target.value)}>{subcategoriasDa(categoria).map((s) => <option key={s.id} value={s.id}>{s.despesa}</option>)}</Select>}</Campo>
           <Campo rotulo="Prestador">{(id) => <Input id={id} value={prestador} onChange={(e) => setPrestador(e.target.value)} />}</Campo>
-          <Campo rotulo="CPF/CNPJ">{(id) => <Input id={id} inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} />}</Campo>
+          <Campo rotulo="CPF/CNPJ" erro={erroCpfCnpj(doc)}>{(id) => <Input id={id} inputMode="numeric" autoComplete="off" maxLength={18} aria-invalid={Boolean(erroCpfCnpj(doc))} value={doc} onChange={(e) => setDoc(formatarCpfCnpj(e.target.value))} />}</Campo>
           <Campo rotulo="De quem é?">{(id) => <SelectBeneficiario id={id} valor={benef} aoMudar={setBenef} />}</Campo>
         </div>
 
@@ -66,7 +67,7 @@ export default function Lote() {
         <p className="text-right">Total do lote: <Valor v={somar(linhas.map((l) => l.valor))} className="font-semibold" /></p>
         <Aviso fonte="Guia Ilustrado — Despesa única × despesas em lote">No portal, no lote, informe a data e o nº do documento mais recentes, o valor total e detalhe cada documento no campo Observação.</Aviso>
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" className="flex-1" disabled={!linhas.some((l) => l.valor)} onClick={async () => {
+          <Button size="lg" className="flex-1" disabled={!linhas.some((l) => l.valor) || Boolean(erroCpfCnpj(doc))} onClick={async () => {
             const ds = montar(await resolverBeneficiario(benef))
             await salvarVarios('despesas', ds)
             toast.success(`${ds.length} despesas lançadas.`)

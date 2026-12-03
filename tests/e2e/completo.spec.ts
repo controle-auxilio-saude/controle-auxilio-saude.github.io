@@ -87,7 +87,7 @@ test('despesa completa com glosa parcial e PDF da justificativa', async ({ page 
 
   await abrirSecao(page, 'Prestador e documento')
   await page.getByLabel('Nome do prestador').fill('Clínica Exemplo Ltda')
-  await page.getByLabel('CPF/CNPJ do prestador').fill('12.345.678/0001-90')
+  await page.getByLabel('CPF/CNPJ do prestador').fill('11.222.333/0001-81')
   await page.getByLabel('Pessoa física ou jurídica').selectOption('PJ')
   await page.getByLabel('Nº da nota fiscal/recibo').fill('4321')
   await expect(page.getByText(/E1: Se o documento fiscal for emitido por pessoa jurídica/)).toBeVisible()
