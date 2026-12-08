@@ -43,7 +43,7 @@ export async function lerArquivo(arquivo: File): Promise<Tabela> {
 export const COLUNAS_MODELO = ['Data', 'Valor pago', 'Prestador', 'CPF/CNPJ do prestador', 'Nº documento', 'Categoria', 'Descrição', 'Beneficiário', 'Competência', 'Valor solicitado', 'Valor reembolsado', 'Situação', 'Observações']
 
 /** Linhas fictícias para o modelo de exemplo (nomes e CNPJs inventados). */
-export function linhasFicticias(n = 20, ano = 2026): Array<Array<string | number>> {
+export function linhasFicticias(n = 20, ano = new Date().getFullYear() - 1): Array<Array<string | number>> {
   const base: Array<[string, string, string, string]> = [
     ['Drogaria Exemplo', 'Medicamentos', 'Remédio de uso contínuo', 'Titular'],
     ['Academia Modelo Fit', 'Atividade física', 'Mensalidade academia', 'Titular'],

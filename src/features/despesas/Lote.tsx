@@ -56,7 +56,7 @@ export default function Lote() {
         <ul className="grid gap-2" key={chave}>
           {linhas.map((l, i) => (
             <li key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/5 sm:grid-cols-[10rem_1fr_1fr_auto]">
-              <Campo rotulo={`Data ${i + 1}`}>{(id) => <Input id={id} type="date" value={l.data} onChange={(e) => setLinhas(linhas.map((x, j) => (j === i ? { ...x, data: e.target.value } : x)))} />}</Campo>
+              <Campo rotulo={`Data ${i + 1}`} erro={l.data > hojeISO() ? 'Data no futuro.' : null}>{(id) => <Input id={id} type="date" max={hojeISO()} value={l.data} onChange={(e) => setLinhas(linhas.map((x, j) => (j === i ? { ...x, data: e.target.value } : x)))} />}</Campo>
               <Campo rotulo="Valor">{(id) => <CampoMoeda id={id} valor={l.valor} aoMudar={(v) => setLinhas(linhas.map((x, j) => (j === i ? { ...x, valor: v } : x)))} />}</Campo>
               <div className="col-span-2 sm:col-span-1"><Campo rotulo="Nº do documento">{(id) => <Input id={id} value={l.doc} onChange={(e) => setLinhas(linhas.map((x, j) => (j === i ? { ...x, doc: e.target.value } : x)))} />}</Campo></div>
               <Button variant="ghost" size="icon" aria-label={`Remover linha ${i + 1}`} onClick={() => { setLinhas(linhas.filter((_, j) => j !== i)); setChave(chave + 1) }} disabled={linhas.length === 1}><Trash2 /></Button>
@@ -67,7 +67,7 @@ export default function Lote() {
         <p className="text-right">Total do lote: <Valor v={somar(linhas.map((l) => l.valor))} className="font-semibold" /></p>
         <Aviso fonte="Guia Ilustrado — Despesa única × despesas em lote">No portal, no lote, informe a data e o nº do documento mais recentes, o valor total e detalhe cada documento no campo Observação.</Aviso>
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" className="flex-1" disabled={!linhas.some((l) => l.valor) || Boolean(erroCpfCnpj(doc))} onClick={async () => {
+          <Button size="lg" className="flex-1" disabled={!linhas.some((l) => l.valor) || Boolean(erroCpfCnpj(doc)) || linhas.some((l) => l.data > hojeISO())} onClick={async () => {
             const ds = montar(await resolverBeneficiario(benef))
             await salvarVarios('despesas', ds)
             toast.success(`${ds.length} despesas lançadas.`)
