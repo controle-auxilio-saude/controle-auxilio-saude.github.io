@@ -55,11 +55,14 @@ export function Mes() {
         toque.current = null
       }}
     >
+      {/* voltar ao ano: botão próprio, separado das setas de troca de mês */}
+      <Link to={`/?ano=${ano}`} className={buttonVariants({ variant: 'outline', className: 'mb-3' })}>
+        <ChevronLeft aria-hidden /> Voltar para {ano}
+      </Link>
       <header className="mb-4 flex items-center gap-2">
-        <Link to={`/?ano=${ano}`} className="-ml-2 grid size-11 place-items-center rounded-lg hover:bg-muted" aria-label="Voltar ao ano"><span aria-hidden className="text-2xl">‹</span></Link>
-        <Button variant="ghost" size="icon" onClick={() => ir(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
-        <h1 className="flex-1 text-center text-xl font-semibold">{nomeCompetencia(comp)}</h1>
-        <Button variant="ghost" size="icon" onClick={() => ir(1)} aria-label="Próximo mês"><ChevronRight /></Button>
+        <Button variant="outline" size="icon" onClick={() => ir(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
+        <h1 className="flex-1 text-center text-xl font-bold tracking-wide uppercase">{nomeCompetencia(comp)}</h1>
+        <Button variant="outline" size="icon" onClick={() => ir(1)} aria-label="Próximo mês"><ChevronRight /></Button>
       </header>
 
       <section aria-label="Resumo do mês" className="mb-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
@@ -80,6 +83,11 @@ export function Mes() {
         </dl>
         {m.excedente > 0 && <div className="mt-3"><Aviso nivel="aviso">{acumularNoAno ? (m.mes === 12 ? `Saldo que sobra em dezembro não passa para o ano seguinte. ${AVISO_ACUMULA_NO_ANO}` : AVISO_ACUMULA_NO_ANO) : AVISO_EXCEDENTE}</Aviso></div>}
         {m.limite === 0 && <div className="mt-3"><Aviso>Não há limite cadastrado para este mês. Ajuste o histórico em Mais → Configurações.</Aviso></div>}
+        {(mes === 11 || mes === 12) && m.adicionalUsado === 0 && m.excedente > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Fim de ano: se a PF liberar um limite extra para novembro e dezembro, informe em <Link to="/mais/configuracoes" className="font-medium text-primary underline">Configurações → Limite extra de fim de ano</Link>.
+          </p>
+        )}
       </section>
 
       <div className="mb-3 flex flex-wrap gap-2">
