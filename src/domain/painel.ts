@@ -1,9 +1,10 @@
 import { CATEGORIAS, getCategoria, type CategoriaId } from './categorias'
 import { anoDe, competencia, mesDe, MESES_CURTOS } from './datas'
 import { percentual, somar } from './dinheiro'
-import { limiteVigente } from './limites'
+import { limiteVigente, solicitadoDe } from './limites'
+import { recebidoNoPeriodo } from './recebimentos'
 import { STATUS } from './status'
-import type { Dependente, Despesa, Limite, StatusDespesa } from './tipos'
+import type { Dependente, Despesa, Limite, Recebimento, StatusDespesa } from './tipos'
 import { chavePrestador } from './validacoes'
 
 export interface Filtros {
@@ -41,10 +42,25 @@ export interface Totais {
   taxaGlosa: number
 }
 
-export function totais(ds: Despesa[]): Totais {
-  const solicitado = somar(ds.map((d) => d.valor_solicitado))
+/**
+ * Totais das despesas. Solicitado: ver `solicitadoDe`. Reembolsado: o que veio dos Recebidos
+ * (`reembolsadoRecebido`, quando houver) ou, senão, o informado em cada despesa. D-034.
+ */
+export function totais(ds: Despesa[], reembolsadoRecebido: number | null = null): Totais {
+  const solicitado = somar(ds.map(solicitadoDe))
   const glosado = somar(ds.map((d) => d.valor_glosado))
-  return { gasto: somar(ds.map((d) => d.valor_pago)), solicitado, reembolsado: somar(ds.map((d) => d.valor_reembolsado)), glosado, taxaGlosa: percentual(glosado, solicitado) }
+  const reembolsado = reembolsadoRecebido ?? somar(ds.map((d) => d.valor_reembolsado))
+  return { gasto: somar(ds.map((d) => d.valor_pago)), solicitado, reembolsado, glosado, taxaGlosa: percentual(glosado, solicitado) }
+}
+
+/** Os filtros que não dá para aplicar aos recebimentos (eles não são ligados a despesas). */
+export const filtraPorDespesa = (f: Filtros) => Boolean(f.beneficiario || f.categoria || f.status || f.exterior || f.prestador)
+
+/** Reembolsado do período segundo a tela Recebidos; null se houver filtro por despesa ou nenhum recebimento no período. */
+export function reembolsadoDosRecebidos(recebimentos: Recebimento[], f: Filtros): number | null {
+  if (filtraPorDespesa(f)) return null
+  const r = recebidoNoPeriodo(recebimentos, f.ano, f.mes)
+  return r.quantidade > 0 ? r.total : null
 }
 
 export interface Fatia {
@@ -85,7 +101,7 @@ export function porMes(ds: Despesa[], ano: number, limites: Limite[]): LinhaMens
       mes: nome,
       numero: i + 1,
       total: somar(doMes.map((d) => d.valor_pago)),
-      solicitado: somar(doMes.map((d) => d.valor_solicitado)),
+      solicitado: somar(doMes.map(solicitadoDe)),
       limite: limiteVigente(limites, ano, i + 1),
       acimaDoLimite: false,
     }

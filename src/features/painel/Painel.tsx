@@ -9,9 +9,9 @@ import { CATEGORIAS, type CategoriaId } from '@/domain/categorias'
 import { anoDe, MESES } from '@/domain/datas'
 import { formatarBRL } from '@/domain/dinheiro'
 import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE } from '@/domain/limites'
-import { filtrar, porBeneficiario, porCategoria, porMes, porStatus, textoDestaque, topPrestadores, totais, type Filtros } from '@/domain/painel'
+import { filtraPorDespesa, filtrar, porBeneficiario, reembolsadoDosRecebidos, porCategoria, porMes, porStatus, textoDestaque, topPrestadores, totais, type Filtros } from '@/domain/painel'
 import { ORDEM_STATUS, STATUS } from '@/domain/status'
-import { useConfig, useDependentes, useDespesas, useLimites, usePerfil } from '@/data/repositorio'
+import { useConfig, useDependentes, useDespesas, useLimites, usePerfil, useRecebimentos } from '@/data/repositorio'
 import { Select } from '../despesas/FormDespesa'
 import { CORES } from '../despesas/IconeCategoria'
 
@@ -41,7 +41,9 @@ function PainelGraficos() {
   const [f, setF] = useState<Filtros>({ ano: new Date().getFullYear() })
 
   const lista = useMemo(() => filtrar(despesas ?? [], f), [despesas, f])
-  const t = totais(lista)
+  const recebimentos = useRecebimentos()
+  const reembolsadoRecebido = reembolsadoDosRecebidos(recebimentos, f)
+  const t = totais(lista, reembolsadoRecebido)
   const cats = porCategoria(lista)
   const mensal = useMemo(() => porMes(filtrar(despesas ?? [], { ...f, mes: undefined }), f.ano ?? new Date().getFullYear(), limites), [despesas, f, limites])
   const benef = porBeneficiario(lista, dependentes, perfil?.nome ?? 'Titular')
@@ -102,6 +104,15 @@ function PainelGraficos() {
           </div>
         ))}
       </section>
+
+      <p className="-mt-2 mb-4 text-xs text-muted-foreground">
+        Solicitado: o valor pago das despesas lançadas (ou o valor solicitado, se você informou na despesa).{' '}
+        {reembolsadoRecebido != null
+          ? 'Reembolsado: a soma da tela Recebidos, pelo mês de referência de cada recebimento (ou pelo mês em que caiu).'
+          : filtraPorDespesa(f)
+            ? 'Reembolsado: com filtro de beneficiário, categoria ou situação, conta só o valor informado em cada despesa, porque os recebimentos não são ligados a despesas.'
+            : 'Reembolsado: lance o que você recebeu na tela Recebidos para ele aparecer aqui.'}
+      </p>
 
       <p className="mb-4 rounded-xl bg-primary/5 p-3 text-sm">{textoDestaque(cats)}</p>
 

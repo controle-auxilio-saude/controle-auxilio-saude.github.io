@@ -49,7 +49,7 @@ export function Inicio() {
     return [...s].sort()
   }, [despesas, ano])
 
-  const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno }), [despesas, limites, adicionais, ano, acumularNoAno])
+  const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos])
   const adicionalDoAno = adicionais.find((a) => a.ano === ano)
   const [editandoExtra, setEditandoExtra] = useState(false)
 

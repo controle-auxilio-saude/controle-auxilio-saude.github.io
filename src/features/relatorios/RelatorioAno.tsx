@@ -6,7 +6,7 @@ import { Carregando, Valor } from '@/components/comum'
 import { Button } from '@/components/ui/button'
 import { MESES } from '@/domain/datas'
 import { resumoAno } from '@/domain/limites'
-import { useAdicionais, useConfig, useDespesas, useLimites } from '@/data/repositorio'
+import { useAdicionais, useConfig, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
 import { exportar, type Formato } from '@/lib/export/relatorio'
 
 const GraficoAnual = lazy(() => import('../inicio/GraficoAnual'))
@@ -15,10 +15,11 @@ const GraficoAnual = lazy(() => import('../inicio/GraficoAnual'))
 export function RelatorioAno({ ano }: { ano: number }) {
   const despesas = useDespesas()
   const limites = useLimites()
+  const recebimentos = useRecebimentos()
   const adicionais = useAdicionais()
   const acumularNoAno = Boolean(useConfig()?.preferencias?.excedenteAcumulaNoAno)
-  const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno }), [despesas, limites, adicionais, ano, acumularNoAno])
-  const anterior = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano - 1, { acumularNoAno }), [despesas, limites, adicionais, ano, acumularNoAno])
+  const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos])
+  const anterior = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano - 1, { acumularNoAno, recebimentos }), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos])
   if (!despesas) return <Carregando linhas={3} />
 
   async function baixar(f: Formato) {

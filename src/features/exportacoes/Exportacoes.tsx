@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { CATEGORIAS, type CategoriaId } from '@/domain/categorias'
 import { anoDe, MESES } from '@/domain/datas'
 import { AVISO_IRPF, AVISO_NATUREZA, relatorioIR } from '@/domain/irpf'
-import { filtrar, nomeCategoria, totais, type Filtros } from '@/domain/painel'
+import { filtrar, nomeCategoria, reembolsadoDosRecebidos, totais, type Filtros } from '@/domain/painel'
 import { banco } from '@/data/db'
 import { useConfig, useDependentes, useDespesas, usePerfil, useRecebimentos, useTitular } from '@/data/repositorio'
 import { obterArquivo } from '@/data/sync'
@@ -37,7 +37,7 @@ export default function Exportacoes() {
 
   async function geral(fmt: Formato) {
     const { relatorioGeral } = await import('@/lib/export/relatorios')
-    await exportar(relatorioGeral(lista, descricao, dependentes, nomeTitular), fmt)
+    await exportar(relatorioGeral(lista, descricao, dependentes, nomeTitular, reembolsadoDosRecebidos(recebimentos, f)), fmt)
   }
   async function exportarIR(fmt: Formato) {
     const { relatorioIRArquivo } = await import('@/lib/export/relatorios')
@@ -79,7 +79,7 @@ export default function Exportacoes() {
             {dependentes.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
           </Select>
         </div>
-        <p className="mb-3 text-sm">{lista.length} despesas · gasto <Valor v={totais(lista).gasto} className="font-semibold" /> · reembolsado <Valor v={totais(lista).reembolsado} /></p>
+        <p className="mb-3 text-sm">{lista.length} despesas · gasto <Valor v={totais(lista).gasto} className="font-semibold" /> · reembolsado <Valor v={totais(lista, reembolsadoDosRecebidos(recebimentos, f)).reembolsado} /></p>
         <div className="flex flex-wrap gap-2">
           {FORMATOS.map(([fmt, r]) => <Button key={fmt} variant="outline" disabled={!lista.length} onClick={() => void geral(fmt)}><Download aria-hidden /> {r}</Button>)}
           <Button variant="outline" disabled={!lista.length || gerando} onClick={() => void zip()}><FileArchive aria-hidden /> {gerando ? 'Gerando…' : 'Pacote de comprovantes (ZIP)'}</Button>

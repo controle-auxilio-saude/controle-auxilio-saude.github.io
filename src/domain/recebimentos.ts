@@ -1,4 +1,4 @@
-import { anoDe, mesDe } from './datas'
+import { anoDe, competenciaDe, mesDe } from './datas'
 import { somar, subtrair } from './dinheiro'
 import type { Despesa, FormaRecebimento, Recebimento } from './tipos'
 
@@ -38,4 +38,17 @@ export function resumoRecebimentos(recebimentos: Recebimento[], despesas: Despes
     reembolsadoNasDespesas,
     diferenca: subtrair(total, reembolsadoNasDespesas),
   }
+}
+
+/** Mês a que o recebimento se refere: o "mês de referência" informado; senão, o mês em que caiu. */
+export const competenciaDoRecebimento = (r: Recebimento): string => r.competencia_referencia || competenciaDe(r.data_recebimento)
+
+/** Soma dos recebimentos pelo mês a que se referem (ano e mês opcionais). */
+export function recebidoNoPeriodo(recebimentos: Recebimento[], ano?: number, mes?: number): { total: number; quantidade: number } {
+  const doPeriodo = recebimentos.filter((r) => {
+    if (r.deleted) return false
+    const comp = competenciaDoRecebimento(r)
+    return (!ano || anoDe(comp) === ano) && (!mes || mesDe(comp) === mes)
+  })
+  return { total: somar(doPeriodo.map((r) => r.valor)), quantidade: doPeriodo.length }
 }

@@ -29,7 +29,7 @@ describe('exportações abrem e os totais batem com o painel', () => {
     const blob = await gerarArquivo(relatorioGeral(ds, [], [], 'Titular'), 'csv')
     expect([...new Uint8Array((await blob.arrayBuffer()).slice(0, 3))]).toEqual([0xef, 0xbb, 0xbf]) // BOM UTF-8
     const txt = await blob.text()
-    expect(txt).toContain('Total;;;;;;;2800,50;1200,00;1800,50;200,00')
+    expect(txt).toContain('Total;;;;;;;2800,50;2800,50;1800,50;200,00')
     expect(txt).toContain('Aplicativo independente')
   })
 

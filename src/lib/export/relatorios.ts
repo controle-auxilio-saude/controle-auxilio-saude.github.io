@@ -2,7 +2,7 @@ import { getCategoria } from '@/domain/categorias'
 import { formatarData, MESES } from '@/domain/datas'
 import { somar } from '@/domain/dinheiro'
 import { AVISO_IRPF, AVISO_NATUREZA, type RelatorioIR } from '@/domain/irpf'
-import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, type ResumoAno } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, solicitadoDe, type ResumoAno } from '@/domain/limites'
 import { porCategoria, totais } from '@/domain/painel'
 import { STATUS } from '@/domain/status'
 import type { Dependente, Despesa } from '@/domain/tipos'
@@ -34,8 +34,8 @@ export function relatorioAnual(r: ResumoAno): Relatorio {
 const nomeBenef = (d: Despesa, deps: Dependente[], titular: string) => (d.beneficiario_id ? (deps.find((x) => x.id === d.beneficiario_id)?.nome ?? 'Dependente') : titular)
 
 /** Relatório geral do período/filtros (Exportações). Os totais são os mesmos do painel. */
-export function relatorioGeral(ds: Despesa[], descricaoFiltros: string[], deps: Dependente[], titular: string): Relatorio {
-  const t = totais(ds)
+export function relatorioGeral(ds: Despesa[], descricaoFiltros: string[], deps: Dependente[], titular: string, reembolsadoRecebido: number | null = null): Relatorio {
+  const t = totais(ds, reembolsadoRecebido)
   const ordenadas = [...ds].sort((a, b) => a.data_despesa.localeCompare(b.data_despesa))
   return {
     titulo: 'Relatório de despesas do auxílio-saúde',
@@ -69,7 +69,7 @@ export function relatorioGeral(ds: Despesa[], descricaoFiltros: string[], deps: 
           d.prestador_doc ?? '',
           d.numero_documento ?? '',
           d.valor_pago,
-          d.valor_solicitado,
+          solicitadoDe(d),
           d.valor_reembolsado,
           d.valor_glosado,
           STATUS[d.status].rotulo + (d.glosa ? ` (glosa ${d.glosa})` : ''),
@@ -77,6 +77,10 @@ export function relatorioGeral(ds: Despesa[], descricaoFiltros: string[], deps: 
         total: ['Total', '', '', '', '', '', '', t.gasto, t.solicitado, t.reembolsado, t.glosado, ''],
       },
     ],
+    notas: [
+      'Solicitado: o valor solicitado informado na despesa ou, se não informado, o valor pago.',
+      reembolsadoRecebido != null ? 'Total reembolsado: soma da tela Recebidos no período (pode diferir da soma por despesa, que mostra só o informado em cada uma).' : '',
+    ].filter(Boolean),
   }
 }
 

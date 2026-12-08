@@ -1,6 +1,7 @@
 import { competencia, mesDe, ultimoDiaDoMes } from './datas'
 import { centavos, menor, reais, somar, subtrair } from './dinheiro'
-import type { Despesa, Limite, LimiteAdicional } from './tipos'
+import { recebidoNoPeriodo } from './recebimentos'
+import type { Despesa, Limite, LimiteAdicional, Recebimento } from './tipos'
 
 /**
  * Padrões editáveis. A IN 334/2026 não fixa valor (art. 10, caput: "a ser fixado em ato do
@@ -76,6 +77,15 @@ function situacaoDo(despesas: Despesa[]): SituacaoMes {
   return 'solicitado'
 }
 
+/**
+ * Valor solicitado de uma despesa: o informado no formulário; se não foi informado, o valor pago
+ * (a despesa lançada conta como pedida). Despesa cancelada não conta. Ver D-034.
+ */
+export function solicitadoDe(d: Despesa): number {
+  if (d.deleted || d.status === 'cancelado') return 0
+  return d.valor_solicitado ?? d.valor_pago
+}
+
 /** Resumo de um mês, sem o limite adicional (que é calculado no ano). */
 export function resumoMes(despesas: Despesa[], limites: Limite[], ano: number, mes: number): ResumoMes {
   const comp = competencia(ano, mes)
@@ -94,7 +104,7 @@ export function resumoMes(despesas: Despesa[], limites: Limite[], ano: number, m
     excedente: subtrair(totalGasto, reembolsavel), // art. 10, § 8º: não acumula
     saldoAnterior: 0,
     adicionalUsado: 0,
-    solicitado: somar(doMes.map((d) => d.valor_solicitado)),
+    solicitado: somar(doMes.map(solicitadoDe)),
     reembolsado: somar(doMes.map((d) => d.valor_reembolsado)),
     glosado: somar(doMes.map((d) => d.valor_glosado)),
     situacao: situacaoDo(doMes),
@@ -107,6 +117,11 @@ export const AVISO_ACUMULA_NO_ANO =
 export interface OpcoesResumo {
   /** O excedente passa para os meses seguintes do mesmo ano (D-029). Padrão: false (IN 334/2026, art. 10, § 8º). */
   acumularNoAno?: boolean
+  /**
+   * Recebimentos (tela Recebidos). Se houver algum no ano, o "reembolsado" de cada mês passa a ser
+   * a soma do que foi recebido para aquele mês (mês de referência ou, sem ele, mês do recebimento). D-034.
+   */
+  recebimentos?: Recebimento[]
 }
 
 /**
@@ -143,6 +158,9 @@ export function resumoAno(despesas: Despesa[], limites: Limite[], adicionais: Li
       m.excedente = reais(centavos(m.excedente) - usado)
     }
     if (acumula) saldo = centavos(m.excedente)
+  }
+  if (opcoes.recebimentos && recebidoNoPeriodo(opcoes.recebimentos, ano).quantidade > 0) {
+    for (const m of meses) m.reembolsado = recebidoNoPeriodo(opcoes.recebimentos, ano, m.mes).total
   }
   const reembolsavel = somar(meses.map((m) => m.reembolsavel))
   const totalGasto = somar(meses.map((m) => m.totalGasto))

@@ -140,3 +140,38 @@ test.describe('nenhuma tela com rolagem lateral no celular pequeno (360 px)', ()
     await semRolagemLateral(page)
   })
 })
+
+test.describe('relatórios ligados ao que foi lançado e recebido', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('solicitado soma as despesas lançadas e reembolsado soma a tela Recebidos', async ({ page }) => {
+    await simularSupabase(page)
+    await entrar(page)
+    const ano = new Date().getFullYear()
+    const comp = `${ano}-01`
+    // despesa de R$ 500,00 em janeiro, pelo lançamento rápido
+    await page.goto(`./#/lancar?comp=${comp}`)
+    await page.getByLabel('Quanto você pagou?').fill('50000')
+    await page.getByRole('button', { name: 'Continuar' }).click()
+    await page.getByRole('button', { name: 'Medicamentos', exact: true }).click()
+    await page.getByRole('button', { name: /^Salvar R\$/ }).click()
+    await expect(page).toHaveURL(new RegExp(`#/mes/${comp}`))
+    // recebimento de R$ 320,00 referente a janeiro
+    await page.goto('./#/recebimentos')
+    await page.getByRole('button', { name: 'Novo' }).click()
+    const folha = page.getByRole('dialog')
+    await folha.getByLabel('Valor recebido').fill('32000')
+    await folha.getByLabel('Referente às despesas de (opcional)').fill(comp)
+    await folha.getByRole('button', { name: 'Salvar recebimento' }).click()
+    await expect(folha).toHaveCount(0)
+    // painel dos Relatórios, filtrado em janeiro
+    await page.goto('./#/graficos')
+    await page.getByLabel('Mês').selectOption('1')
+    const totais = page.getByRole('region', { name: 'Totais' })
+    await expect(totais.locator('div', { hasText: 'Solicitado' }).last()).toContainText('500,00')
+    await expect(totais.locator('div', { hasText: 'Reembolsado' }).last()).toContainText('320,00')
+    await expect(page.getByText(/Reembolsado: a soma da tela Recebidos/)).toBeVisible()
+    // tabela do ano: mesmos valores em janeiro
+    await page.getByRole('tab', { name: 'Ano a ano' }).click()
+    await expect(page.getByText(/Solicitado/).first()).toBeVisible()
+  })
+})

@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { anoDe, competencia, mesDe, nomeCompetencia } from '@/domain/datas'
 import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, resumoAno } from '@/domain/limites'
 import { gerarObservacao } from '@/domain/observacao'
-import { useAdicionais, useConfig, useDependentes, useDespesas, useLimites } from '@/data/repositorio'
+import { useAdicionais, useConfig, useDependentes, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
 import { ItemDespesa } from '../despesas/ItemDespesa'
 
 const ROTULO_SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as const
@@ -24,6 +24,7 @@ export function Mes() {
   const navegar = useNavigate()
   const despesas = useDespesas()
   const limites = useLimites()
+  const recebimentos = useRecebimentos()
   const adicionais = useAdicionais()
   const dependentes = useDependentes()
   const config = useConfig()
@@ -35,7 +36,7 @@ export function Mes() {
 
   const ano = anoDe(comp)
   const mes = mesDe(comp)
-  const m = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno }).meses[mes - 1], [despesas, limites, adicionais, ano, mes, acumularNoAno])
+  const m = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }).meses[mes - 1], [despesas, limites, adicionais, ano, mes, acumularNoAno, recebimentos])
   const doMes = useMemo(() => (despesas ?? []).filter((d) => d.competencia === comp).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa)), [despesas, comp])
 
   if (!/^\d{4}-\d{2}$/.test(comp)) return <Vazio titulo="Mês inválido" />
