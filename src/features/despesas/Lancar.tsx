@@ -61,10 +61,21 @@ export function Lancar() {
     navegar(`/mes/${d.competencia}`)
   }
 
+  // padrão de "voltar": no passo 1 volta para a tela anterior; nos demais, para o passo anterior
+  const voltar = () => {
+    if (detalhes) return setDetalhes(null)
+    if (etapa > 1) return setEtapa((etapa - 1) as 1 | 2)
+    if (window.history.length > 1) navegar(-1)
+    else navegar('/')
+  }
+  const hoje = hojeISO()
+  const erroData = !data ? 'Informe a data da despesa.' : data > hoje ? 'A data não pode ser no futuro: lance a despesa depois que ela acontecer.' : null
+  const nomeCategoria = categoria ? CATEGORIAS.find((c) => c.id === categoria)?.nome : null
+
   if (detalhes) {
     return (
       <>
-        <Cabecalho titulo="Nova despesa" subtitulo="Preencha o que tiver. O checklist mostra os documentos exigidos." />
+        <Cabecalho titulo="Nova despesa" subtitulo="Preencha o que tiver. O checklist mostra os documentos exigidos." aoVoltar={voltar} rotuloVoltar="Voltar ao passo 3" />
         <FormDespesa inicial={detalhes} salva={false} aoSalvar={gravar} />
       </>
     )
@@ -72,8 +83,22 @@ export function Lancar() {
 
   return (
     <>
-      <Cabecalho titulo="Lançar despesa" subtitulo={`Passo ${etapa} de 3${comp ? ` · ${nomeCompetencia(comp)}` : ''}`} />
+      <Cabecalho titulo="Lançar despesa" subtitulo={`Passo ${etapa} de 3${comp ? ` · ${nomeCompetencia(comp)}` : ''}`} aoVoltar={voltar} rotuloVoltar={etapa === 1 ? 'Voltar' : `Voltar ao passo ${etapa - 1}`} />
       <div className="mx-auto max-w-xl">
+        {/* resumo do que já foi escolhido (passos 2 e 3) */}
+        {etapa > 1 && valor != null && (
+          <p className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-base" aria-live="polite">
+            {etapa === 3 && categoria ? (
+              <>
+                <span className="grid size-8 place-items-center rounded-full text-white" style={{ background: CORES[categoria] }} aria-hidden>{(() => { const I = ICONES[categoria]; return <I className="size-4" /> })()}</span>
+                <span><strong>{formatarBRL(valor)}</strong> em <strong>{nomeCategoria}</strong></span>
+              </>
+            ) : (
+              <span>Valor: <strong>{formatarBRL(valor)}</strong></span>
+            )}
+          </p>
+        )}
+
         {etapa === 1 && (
           <form onSubmit={(e) => { e.preventDefault(); if (valor) setEtapa(2) }} className="grid gap-4">
             <Campo rotulo="Quanto você pagou?">{(id) => <CampoMoeda id={id} valor={valor} aoMudar={setValor} autoFocus className="[&_input]:h-16 [&_input]:text-3xl [&_input]:font-semibold" />}</Campo>
@@ -83,7 +108,7 @@ export function Lancar() {
 
         {etapa === 2 && (
           <div className="grid gap-3">
-            <p className="font-medium">Qual a categoria? <span className="text-muted-foreground">({formatarBRL(valor)})</span></p>
+            <p className="text-lg font-semibold">Qual a categoria?</p>
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {CATEGORIAS.map((c) => {
                 const I = ICONES[c.id]
@@ -92,29 +117,29 @@ export function Lancar() {
                     <button
                       type="button"
                       onClick={() => { setCategoria(c.id); setEtapa(3) }}
-                      className="flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-xl bg-card p-2 text-center text-xs font-medium ring-1 ring-foreground/10 transition hover:ring-primary active:scale-95"
+                      className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl bg-card p-2 text-center text-sm leading-tight font-semibold ring-1 ring-foreground/10 transition hover:ring-primary active:scale-95"
                     >
-                      <span className="grid size-11 place-items-center rounded-full text-white" style={{ background: CORES[c.id] }} aria-hidden><I className="size-6" /></span>
+                      <span className="grid size-14 place-items-center rounded-full text-white" style={{ background: CORES[c.id] }} aria-hidden><I className="size-7" /></span>
                       {c.nome}
                     </button>
                   </li>
                 )
               })}
             </ul>
-            <Button variant="ghost" onClick={() => setEtapa(1)}>Voltar</Button>
+            <Button variant="outline" size="lg" onClick={voltar}>Voltar</Button>
           </div>
         )}
 
         {etapa === 3 && (
-          <form onSubmit={async (e) => { e.preventDefault(); await gravar(await montar()) }} className="grid gap-4">
-            <Campo rotulo="Data da despesa" ajuda="Padrão: hoje.">{(id) => <Input id={id} type="date" value={data} onChange={(e) => setData(e.target.value)} required />}</Campo>
+          <form noValidate onSubmit={async (e) => { e.preventDefault(); if (erroData) return; await gravar(await montar()) }} className="grid gap-4">
+            <Campo rotulo="Data da despesa" ajuda="Padrão: hoje." erro={erroData}>{(id) => <Input id={id} type="date" max={hoje} aria-invalid={Boolean(erroData)} value={data} onChange={(e) => setData(e.target.value)} required />}</Campo>
             <div className="grid gap-1.5">
               <span className="text-sm font-medium" id="de-quem">De quem é?</span>
               <BotoesBeneficiario valor={beneficiario} aoMudar={setBeneficiario} />
             </div>
-            <Button type="submit" size="lg">Salvar {formatarBRL(valor)}</Button>
-            <Button type="button" variant="outline" onClick={async () => setDetalhes(await montar())}>Mais detalhes (prestador, documentos, anexos)</Button>
-            <Button type="button" variant="ghost" onClick={() => setEtapa(2)}>Voltar</Button>
+            <Button type="submit" size="lg" disabled={Boolean(erroData)}>Salvar {formatarBRL(valor)}</Button>
+            <Button type="button" variant="outline" disabled={Boolean(erroData)} onClick={async () => setDetalhes(await montar())}>Mais detalhes (prestador, documentos, anexos)</Button>
+            <Button type="button" variant="outline" size="lg" onClick={voltar}>Voltar</Button>
           </form>
         )}
       </div>
