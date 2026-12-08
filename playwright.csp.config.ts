@@ -14,7 +14,7 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4174', locale: 'pt-BR', acceptDownloads: true, serviceWorkers: 'block' },
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
-    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] } },
+    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] }, testIgnore: /ux\.spec/ },
   ],
   webServer: { command: 'npm run build && npx vite preview --port 4174 --strictPort', url: 'http://localhost:4174', reuseExistingServer: false, timeout: 180_000 },
 })

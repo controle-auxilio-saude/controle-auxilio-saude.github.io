@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test'
+import { simularSupabase } from './supabase-falso'
+
+/** Retorno de UX dos testadores (Supabase simulado). */
+async function entrar(page: Page) {
+  await page.goto('./#/entrar')
+  await page.getByLabel('E-mail').fill('teste@exemplo.test')
+  await page.getByLabel('Senha', { exact: true }).fill('SenhaTeste123')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible({ timeout: 20_000 })
+}
+const semRolagemLateral = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+
+for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celular pequeno', { width: 360, height: 740 }], ['computador', { width: 1440, height: 900 }]] as const) {
+  test.describe(nome, () => {
+    test.use({ viewport })
+
+    test('início: título em maiúsculas com o ano ao lado, 4 cartões, dica junto dos meses, sem gráfico/tabela', async ({ page }) => {
+      const naoSimuladas = await simularSupabase(page)
+      await entrar(page)
+      const titulo = page.getByRole('heading', { name: 'Controle anual' })
+      await expect(titulo).toHaveCSS('text-transform', 'uppercase')
+      // ano ao lado do título (mesma linha)
+      const seletor = page.getByRole('group', { name: 'Ano' })
+      const [bt, bs] = [await titulo.boundingBox(), await seletor.boundingBox()]
+      expect(Math.abs(bt!.y + bt!.height / 2 - (bs!.y + bs!.height / 2))).toBeLessThan(30)
+      // 4 cartões ocupando linhas inteiras
+      const cartoes = page.getByLabel('Total do ano').locator(':scope > div')
+      await expect(cartoes).toHaveCount(4)
+      const caixas = await cartoes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
+      const linhas = new Set(caixas.map((y) => Math.round(y)))
+      expect(linhas.size).toBe(nome.startsWith('celular') ? 2 : 1)
+      // dica em destaque imediatamente antes da grade de meses
+      const dica = page.getByText('Toque em um mês para lançar e ver as notas.')
+      await expect(dica).toBeVisible()
+      const [bd, bg] = [await dica.boundingBox(), await page.getByRole('list', { name: /Meses de/ }).boundingBox()]
+      expect(bg!.y - (bd!.y + bd!.height)).toBeLessThan(24)
+      // gráfico e tabela saíram do início; atalho para Relatórios
+      await expect(page.getByRole('heading', { name: /Gráfico/ })).toHaveCount(0)
+      await expect(page.getByText(/Limite adicional/)).toHaveCount(0)
+      await page.getByRole('link', { name: /Gráficos e tabela de/ }).click()
+      await expect(page.getByRole('tab', { name: 'Ano a ano' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('heading', { name: /Tabela de/ })).toBeVisible()
+      await semRolagemLateral(page)
+      await page.getByRole('tab', { name: 'Painel' }).click()
+      await expect(page.getByText(/Toque em uma fatia ou barra/)).toBeVisible()
+      await expect(page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Relatórios' })).toBeVisible()
+      expect(naoSimuladas()).toEqual([])
+    })
+
+    test('mês: botão "Voltar para o ano" separado das setas de troca de mês', async ({ page }) => {
+      await simularSupabase(page)
+      await entrar(page)
+      await page.getByRole('link', { name: /^Março:/ }).click()
+      const voltar = page.getByRole('link', { name: /Voltar para \d{4}/ })
+      const anterior = page.getByRole('button', { name: 'Mês anterior' })
+      const [bv, ba] = [await voltar.boundingBox(), await anterior.boundingBox()]
+      expect(bv!.y + bv!.height).toBeLessThanOrEqual(ba!.y) // fica acima, em outra linha
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('text-transform', 'uppercase')
+      await voltar.click()
+      await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
+      await semRolagemLateral(page)
+    })
+
+    test('lançar: voltar no título em todos os passos, resumo no passo 3, cartões maiores e data futura bloqueada', async ({ page }) => {
+      await simularSupabase(page)
+      await entrar(page)
+      await page.goto('./#/lancar')
+      await expect(page.getByRole('heading', { name: 'Lançar despesa' })).toHaveCSS('text-transform', 'uppercase')
+      await page.getByLabel('Quanto você pagou?').fill('50000')
+      await page.getByRole('button', { name: 'Continuar' }).click()
+      // passo 2: resumo do valor, voltar no título e botão Voltar com contorno
+      await expect(page.getByText('Passo 2 de 3')).toBeVisible()
+      await expect(page.getByText('R$ 500,00')).toBeVisible()
+      const cartao = page.getByRole('button', { name: 'Medicamentos', exact: true })
+      expect((await cartao.boundingBox())!.height).toBeGreaterThanOrEqual(128)
+      await page.getByRole('button', { name: 'Voltar ao passo 1' }).click()
+      await expect(page.getByText('Passo 1 de 3')).toBeVisible()
+      await page.getByRole('button', { name: 'Continuar' }).click()
+      await expect(page.getByRole('button', { name: 'Voltar', exact: true })).toHaveClass(/border-border/)
+      await cartao.click()
+      // passo 3: resumo "R$ 500,00 em Medicamentos"
+      await expect(page.getByText('Passo 3 de 3')).toBeVisible()
+      await expect(page.getByText(/R\$ 500,00\s*em\s*Medicamentos/)).toBeVisible()
+      await page.getByLabel('Data da despesa').fill('2099-01-01')
+      await expect(page.getByText(/não pode ser no futuro/)).toBeVisible()
+      await expect(page.getByRole('button', { name: /^Salvar R\$/ })).toBeDisabled()
+      await page.getByRole('button', { name: 'Voltar ao passo 2' }).click()
+      await expect(page.getByText('Passo 2 de 3')).toBeVisible()
+      await semRolagemLateral(page)
+    })
+
+    test('configurações: limite extra de fim de ano explicado em linguagem simples', async ({ page }) => {
+      await simularSupabase(page)
+      await entrar(page)
+      await page.goto('./#/mais/configuracoes')
+      await expect(page.getByRole('heading', { name: 'Limite extra de fim de ano (nov/dez)' })).toBeVisible()
+      await expect(page.getByText(/pode liberar um valor a mais para reembolso em novembro e dezembro/)).toBeVisible()
+      await page.getByRole('button', { name: 'Informar' }).first().click()
+      await expect(page.getByLabel('Valor extra liberado')).toBeVisible()
+      await semRolagemLateral(page)
+    })
+  })
+}
+
+test.describe('nenhuma tela com rolagem lateral no celular pequeno (360 px)', () => {
+  test.use({ viewport: { width: 360, height: 740 } })
+  test('todas as telas principais e os 3 passos do lançamento', async ({ page }) => {
+    await simularSupabase(page)
+    await entrar(page)
+    for (const rota of ['./#/', './#/mes/2026-03', './#/recebimentos', './#/graficos', './#/graficos?aba=ano', './#/duvidas', './#/mais', './#/mais/beneficiarios', './#/mais/configuracoes', './#/mais/exportar', './#/mais/importar', './#/mais/glosas', './#/mais/perfil', './#/privacidade', './#/lote?comp=2026-03']) {
+      await page.goto(rota)
+      await expect(page.locator('main h1').first()).toBeVisible()
+      const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(sobra, rota).toBeLessThanOrEqual(1)
+    }
+    await page.goto('./#/lancar')
+    await page.getByLabel('Quanto você pagou?').fill('50000')
+    await page.getByRole('button', { name: 'Continuar' }).click()
+    await semRolagemLateral(page)
+    await page.getByRole('button', { name: 'Medicamentos', exact: true }).click()
+    await semRolagemLateral(page)
+    await page.getByRole('button', { name: /Mais detalhes/ }).click()
+    await semRolagemLateral(page)
+  })
+})

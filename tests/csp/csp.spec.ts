@@ -98,7 +98,7 @@ test('CSP: nenhuma violação nas telas e nas exportações (Supabase simulado)'
   }
 
   // tabela anual em PDF, importação (modelo), backup
-  await page.goto('./#/')
+  await page.goto('./#/graficos?aba=ano')
   await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF' }).click()])
   await page.goto('./#/mais/importar')
   const [modelo] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Modelo com 20 exemplos fictícios' }).click()])

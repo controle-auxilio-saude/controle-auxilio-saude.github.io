@@ -227,8 +227,8 @@ test('exportações e backup baixam arquivos válidos', async ({ page }) => {
   await expect(ir).toContainText('R$ 450,00')
   const [x] = await Promise.all([page.waitForEvent('download'), ir.getByRole('button', { name: 'Excel' }).click()])
   expect(x.suggestedFilename()).toMatch(/relatorio-ir-\d{4}\.xlsx/)
-  // tabela anual no Início
-  await page.goto('./#/')
+  // tabela anual em Relatórios → Ano a ano
+  await page.goto('./#/graficos?aba=ano')
   const [a] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF' }).click()])
   expect(a.suggestedFilename()).toMatch(/controle-anual-\d{4}\.pdf/)
   // backup
