@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Aviso, Cabecalho, Carregando, Valor } from '@/components/comum'
+import { SeletorAno } from '@/components/SeletorAno'
+import { ChevronRight, FileDown } from 'lucide-react'
+import { RelatorioAno } from '../relatorios/RelatorioAno'
 import { CATEGORIAS, type CategoriaId } from '@/domain/categorias'
 import { anoDe, MESES } from '@/domain/datas'
 import { formatarBRL } from '@/domain/dinheiro'
@@ -28,7 +31,7 @@ function Grafico({ titulo, children, altura = 'h-72', descricao }: { titulo: str
   )
 }
 
-export default function Painel() {
+function PainelGraficos() {
   const despesas = useDespesas()
   const dependentes = useDependentes()
   const limites = useLimites()
@@ -58,7 +61,7 @@ export default function Painel() {
 
   return (
     <>
-      <Cabecalho titulo="Painel" subtitulo="Toque em uma fatia ou barra para ver as despesas." />
+      <p className="mb-3 text-sm text-muted-foreground">Toque em uma fatia ou barra para ver as despesas.</p>
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         <Select aria-label="Ano" value={f.ano ?? ''} onChange={(e) => setF({ ...f, ano: Number(e.target.value) || undefined })}>
@@ -178,6 +181,45 @@ export default function Painel() {
           </Grafico>
         </div>
       )}
+    </>
+  )
+}
+
+type Aba = 'painel' | 'ano'
+
+/** Relatórios: painel com filtros, o ano mês a mês (gráfico e tabela) e atalho para exportações. */
+export default function Relatorios() {
+  const [params, setParams] = useSearchParams()
+  const aba: Aba = params.get('aba') === 'ano' ? 'ano' : 'painel'
+  const ano = Number(params.get('ano')) || new Date().getFullYear()
+  const despesas = useDespesas()
+  const anos = [...new Set([new Date().getFullYear(), ...(despesas ?? []).map((d) => anoDe(d.competencia))])].sort()
+  const ir = (nova: Aba, novoAno = ano) => setParams({ aba: nova, ano: String(novoAno) }, { replace: true })
+  const abas: Array<[Aba, string]> = [['painel', 'Painel'], ['ano', 'Ano a ano']]
+
+  return (
+    <>
+      <Cabecalho titulo="Relatórios" aoLado={aba === 'ano' ? <SeletorAno ano={ano} anos={anos} aoMudar={(a) => ir('ano', a)} /> : undefined} />
+      <div role="tablist" aria-label="Tipo de relatório" className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {abas.map(([id, rotulo]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={aba === id}
+            onClick={() => ir(id)}
+            className={`min-h-11 rounded-lg text-sm font-semibold transition ${aba === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{aba === 'painel' ? <PainelGraficos /> : <RelatorioAno ano={ano} />}</div>
+      <Link to="/mais/exportar" className="mt-6 flex min-h-14 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/5 hover:ring-primary/40">
+        <FileDown className="size-6 shrink-0 text-primary" aria-hidden />
+        <span className="flex-1"><span className="block font-medium">Exportações e relatório de IR</span><span className="block text-xs text-muted-foreground">Relatório geral, declaração de IR e ZIP de comprovantes</span></span>
+        <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+      </Link>
     </>
   )
 }

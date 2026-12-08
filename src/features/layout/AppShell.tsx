@@ -12,7 +12,7 @@ const ITENS = [
   { para: '/', rotulo: 'Início', icone: Home, fim: true },
   { para: '/lancar', rotulo: 'Lançar', icone: ReceiptText },
   { para: '/recebimentos', rotulo: 'Recebidos', icone: HandCoins },
-  { para: '/graficos', rotulo: 'Gráficos', icone: BarChart3 },
+  { para: '/graficos', rotulo: 'Relatórios', icone: BarChart3 },
   { para: '/duvidas', rotulo: 'Dúvidas', icone: CircleHelp },
   { para: '/mais', rotulo: 'Mais', icone: Menu },
 ]

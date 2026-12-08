@@ -1,21 +1,14 @@
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { BarChart3, ChevronRight, Hand } from 'lucide-react'
+import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { toast } from 'sonner'
-import { Aviso, Cabecalho, Campo, CampoMoeda, Carregando, Folha, Valor } from '@/components/comum'
+import { Aviso, Cabecalho, Carregando, Valor } from '@/components/comum'
+import { SeletorAno } from '@/components/SeletorAno'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { anoDe, competencia, MESES } from '@/domain/datas'
 import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, MESES_BIMESTRE_FINAL, resumoAno, type ResumoMes } from '@/domain/limites'
-import type { LimiteAdicional } from '@/domain/tipos'
-import { salvar, useAdicionais, useConfig, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
+import { useAdicionais, useConfig, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
 import { resumoRecebimentos } from '@/domain/recebimentos'
-import { usuarioDoBanco } from '@/data/db'
-import { exportar, type Formato } from '@/lib/export/relatorio'
 import { cn } from '@/lib/utils'
-
-const GraficoAnual = lazy(() => import('./GraficoAnual'))
 
 const COR_SITUACAO = { aberto: 'secondary', solicitado: 'outline', pago: 'default' } as const
 const ROTULO_SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as const
@@ -48,7 +41,6 @@ export function Inicio() {
   const [params, setParams] = useSearchParams()
   const ano = Number(params.get('ano')) || new Date().getFullYear()
   const setAno = (a: number) => setParams({ ano: String(a) }, { replace: true })
-  const [editarAdicional, setEditarAdicional] = useState(false)
 
   const anos = useMemo(() => {
     const s = new Set<number>([2026, new Date().getFullYear(), ano])
@@ -57,30 +49,16 @@ export function Inicio() {
   }, [despesas, ano])
 
   const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno }), [despesas, limites, adicionais, ano, acumularNoAno])
-  const anterior = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano - 1, { acumularNoAno }), [despesas, limites, adicionais, ano, acumularNoAno])
   const adicionalDoAno = adicionais.find((a) => a.ano === ano)
 
   if (!despesas) return <Carregando linhas={6} />
 
-  async function baixar(f: Formato) {
-    const { relatorioAnual } = await import('@/lib/export/relatorios')
-    await exportar(relatorioAnual(resumo), f)
-    toast.success('Arquivo gerado.')
-  }
-
   return (
     <>
-      <Cabecalho titulo="Controle anual" subtitulo="Cada ano é independente. Toque em um mês para lançar e ver as notas." />
+      <Cabecalho titulo="Controle anual" aoLado={<SeletorAno ano={ano} anos={anos} aoMudar={setAno} />} />
 
-      <div className="mb-4 flex items-center gap-2">
-        <Button variant="outline" size="icon" onClick={() => setAno(ano - 1)} aria-label="Ano anterior"><ChevronLeft /></Button>
-        <select value={ano} onChange={(e) => setAno(Number(e.target.value))} aria-label="Ano" className="h-11 rounded-lg border bg-background px-3 text-base font-semibold">
-          {anos.map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <Button variant="outline" size="icon" onClick={() => setAno(ano + 1)} aria-label="Próximo ano"><ChevronRight /></Button>
-      </div>
-
-      <section aria-label="Total do ano" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 4 cartões: 2×2 no celular, 4 numa linha no computador */}
+      <section aria-label="Total do ano" className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
           ['Gasto no ano', resumo.totalGasto],
           ['Reembolsável', resumo.reembolsavel],
@@ -103,88 +81,23 @@ export function Inicio() {
         </div>
       )}
 
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <p className="mb-2 flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-medium text-primary" role="note">
+        <Hand className="size-5 shrink-0" aria-hidden /> Toque em um mês para lançar e ver as notas.
+      </p>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" aria-label={`Meses de ${ano}`}>
         {resumo.meses.map((m) => (
-          <li key={m.mes} className={cn((MESES_BIMESTRE_FINAL as readonly number[]).includes(m.mes) && adicionalDoAno && 'ring-2 ring-primary/30 rounded-xl')}>
+          <li key={m.mes} className={cn((MESES_BIMESTRE_FINAL as readonly number[]).includes(m.mes) && adicionalDoAno && 'rounded-xl ring-2 ring-primary/30')}>
             <CartaoMes m={m} acumula={resumo.acumulaNoAno} />
           </li>
         ))}
       </ul>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed p-3 text-sm">
-        <span className="flex-1">
-          Limite adicional do último bimestre (nov/dez) de {ano}: {adicionalDoAno ? <Valor v={adicionalDoAno.valor} className="font-semibold" /> : 'não informado'}
-          <span className="block text-xs text-muted-foreground">Só preencha se houver ato autorizando (IN 334/2026, art. 10, §§ 4º a 7º). O limite mensal continua o mesmo.</span>
-        </span>
-        <Button variant="outline" onClick={() => setEditarAdicional(true)}>{adicionalDoAno ? 'Alterar' : 'Informar'}</Button>
-      </div>
-
-      <section className="mt-6" aria-labelledby="grafico-anual">
-        <h2 id="grafico-anual" className="mb-2 text-lg font-semibold">Gráfico do ano</h2>
-        <Suspense fallback={<Carregando linhas={1} />}>
-          <GraficoAnual atual={resumo} anterior={anterior.totalGasto > 0 ? anterior : null} />
-        </Suspense>
-      </section>
-
-      <section className="mt-6" aria-labelledby="tabela-anual">
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <h2 id="tabela-anual" className="flex-1 text-lg font-semibold">Tabela anual</h2>
-          {(['xlsx', 'pdf', 'docx'] as const).map((f) => (
-            <Button key={f} variant="outline" onClick={() => void baixar(f)}><Download aria-hidden /> {f === 'xlsx' ? 'Excel' : f === 'pdf' ? 'PDF' : 'Word'}</Button>
-          ))}
-        </div>
-        <div className="hidden overflow-x-auto rounded-xl ring-1 ring-foreground/5 md:block">
-          <table className="w-full bg-card text-sm">
-            <thead className="bg-muted text-left">
-              <tr>{['Mês', 'Gasto', 'Limite', 'Reembolsável', resumo.acumulaNoAno ? 'Saldo p/ próximo mês' : 'Excedente (não acumula)', 'Solicitado', 'Reembolsado', 'Glosado'].map((c) => <th key={c} className="p-2 font-medium">{c}</th>)}</tr>
-            </thead>
-            <tbody>
-              {resumo.meses.map((m) => (
-                <tr key={m.mes} className="border-t">
-                  <td className="p-2"><Link to={`/mes/${m.competencia}`} className="text-primary hover:underline">{MESES[m.mes - 1]}</Link></td>
-                  {[m.totalGasto, m.limite, m.reembolsavel, m.excedente, m.solicitado, m.reembolsado, m.glosado].map((v, i) => <td key={i} className="p-2 text-right"><Valor v={v} /></td>)}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t-2 font-semibold">
-              <tr>
-                <td className="p-2">Total do ano</td>
-                {[resumo.totalGasto, null, resumo.reembolsavel, resumo.excedente, resumo.solicitado, resumo.reembolsado, resumo.glosado].map((v, i) => <td key={i} className="p-2 text-right">{v == null ? '' : <Valor v={v} />}</td>)}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <p className="text-sm text-muted-foreground md:hidden">No celular, os meses aparecem como cartões acima. Use os botões para baixar a tabela completa.</p>
-      </section>
-
-      <FolhaAdicional aberta={editarAdicional} aoFechar={() => setEditarAdicional(false)} ano={ano} atual={adicionalDoAno} />
+      <Link to={`/graficos?aba=ano&ano=${ano}`} className="mt-4 flex min-h-14 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/5 hover:ring-primary/40">
+        <BarChart3 className="size-6 shrink-0 text-primary" aria-hidden />
+        <span className="flex-1"><span className="block font-medium">Gráficos e tabela de {ano}</span><span className="block text-xs text-muted-foreground">Em Relatórios: painel, gráfico do ano e downloads em Excel, PDF e Word</span></span>
+        <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+      </Link>
     </>
-  )
-}
-
-function FolhaAdicional({ aberta, aoFechar, ano, atual }: { aberta: boolean; aoFechar: () => void; ano: number; atual?: LimiteAdicional }) {
-  const [valor, setValor] = useState<number | null>(atual?.valor ?? null)
-  const [ato, setAto] = useState(atual?.ato ?? '')
-  return (
-    <Folha aberta={aberta} aoFechar={aoFechar} titulo={`Limite adicional de ${ano}`} descricao="IN 334/2026, art. 10, §§ 4º a 7º: no último bimestre, o Diretor-Geral pode autorizar limite adicional. Ele não altera o limite mensal e não se repete nos anos seguintes.">
-      <div className="grid gap-4">
-        <Campo rotulo="Valor do limite adicional">{(id) => <CampoMoeda id={id} valor={valor} aoMudar={setValor} />}</Campo>
-        <Campo rotulo="Ato que autorizou (opcional)" ajuda="Ex.: número da portaria. O app não tem essa informação nas fontes.">{(id) => <Input id={id} value={ato} onChange={(e) => setAto(e.target.value)} />}</Campo>
-        <div className="flex gap-2">
-          <Button
-            className="flex-1"
-            onClick={async () => {
-              await salvar('limites_adicionais', { id: atual?.id ?? crypto.randomUUID(), user_id: usuarioDoBanco(), ano, valor: valor ?? 0, ato: ato || null, deleted: !valor })
-              toast.success('Limite adicional salvo.')
-              aoFechar()
-            }}
-          >
-            Salvar
-          </Button>
-          <Button variant="outline" onClick={aoFechar}>Cancelar</Button>
-        </div>
-      </div>
-    </Folha>
   )
 }
 
