@@ -91,7 +91,6 @@ export function montarDespesas(tabela: Tabela, mapa: Mapeamento, ctx: { userId: 
     const data = lerData(val(linha, 'data'))
     const valor = lerValor(val(linha, 'valor') as string | number | null)
     if (!data) erros.push('Data inválida')
-    else if (data > new Date().toISOString().slice(0, 10)) erros.push('Data no futuro')
     if (valor == null || valor <= 0) erros.push('Valor inválido')
 
     const textoCat = String(val(linha, 'categoria') ?? '')

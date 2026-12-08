@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { CATEGORIAS, getSubcategoria, subcategoriasDa, type CategoriaId } from '@/domain/categorias'
 import { montarChecklist } from '@/domain/checklist'
-import { competenciaDe, hojeISO } from '@/domain/datas'
+import { competenciaDe } from '@/domain/datas'
 import { erroCpfCnpj, formatarCpfCnpj } from '@/domain/documentos'
 import { lerValor, subtrair } from '@/domain/dinheiro'
 import { gerarObservacao } from '@/domain/observacao'
@@ -61,7 +61,6 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
     e.preventDefault()
     if (!d.valor_pago || d.valor_pago <= 0) return toast.error('Informe o valor pago.')
     if (erroCpfCnpj(d.prestador_doc)) return toast.error('Corrija o CPF/CNPJ do prestador antes de salvar.')
-    if (d.data_despesa > hojeISO()) return toast.error('A data da despesa não pode ser no futuro.')
     setSalvando(true)
     await aoSalvar({ ...d, beneficiario_id: await resolverBeneficiario(benef) }, arquivos)
     setSalvando(false)
@@ -78,7 +77,7 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
       <Secao titulo="Despesa">
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Valor pago">{(id) => <CampoMoeda key={d.exterior ? `ext-${d.valor_pago}` : 'brl'} id={id} valor={d.valor_pago || null} aoMudar={(v) => up({ valor_pago: v ?? 0 })} />}</Campo>
-          <Campo rotulo="Data da despesa" erro={d.data_despesa > hojeISO() ? 'A data não pode ser no futuro.' : null}>{(id) => <Input id={id} type="date" max={hojeISO()} value={d.data_despesa} onChange={(e) => up({ data_despesa: e.target.value, competencia: competenciaDe(e.target.value || d.data_despesa) })} required />}</Campo>
+          <Campo rotulo="Data da despesa">{(id) => <Input id={id} type="date" value={d.data_despesa} onChange={(e) => up({ data_despesa: e.target.value, competencia: competenciaDe(e.target.value || d.data_despesa) })} required />}</Campo>
           <Campo rotulo="Competência (mês do pagamento)" ajuda="Parcelas: cada uma entra no mês em que foi paga (FAQ, pagamento parcelado).">{(id) => <Input id={id} type="month" value={d.competencia} onChange={(e) => up({ competencia: e.target.value })} />}</Campo>
           <Campo rotulo="De quem é?">
             {(id) => <SelectBeneficiario id={id} valor={benef} aoMudar={(v) => { setBenef(v); up({ beneficiario_id: v.startsWith('dep:') ? v.slice(4) : null }) }} />}

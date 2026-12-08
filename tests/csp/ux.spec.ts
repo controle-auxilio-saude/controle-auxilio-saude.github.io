@@ -82,9 +82,10 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
       // passo 3: resumo "R$ 500,00 em Medicamentos"
       await expect(page.getByText('Passo 3 de 3')).toBeVisible()
       await expect(page.getByText(/R\$ 500,00\s*em\s*Medicamentos/)).toBeVisible()
+      // despesa futura é aceita (ex.: consulta já marcada)
       await page.getByLabel('Data da despesa').fill('2099-01-01')
-      await expect(page.getByText(/não pode ser no futuro/)).toBeVisible()
-      await expect(page.getByRole('button', { name: /^Salvar R\$/ })).toBeDisabled()
+      await expect(page.getByText(/não pode ser no futuro/)).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Salvar R\$/ })).toBeEnabled()
       await page.getByRole('button', { name: 'Voltar ao passo 2' }).click()
       await expect(page.getByText('Passo 2 de 3')).toBeVisible()
       await semRolagemLateral(page)

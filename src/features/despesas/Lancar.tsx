@@ -68,8 +68,7 @@ export function Lancar() {
     if (window.history.length > 1) navegar(-1)
     else navegar('/')
   }
-  const hoje = hojeISO()
-  const erroData = !data ? 'Informe a data da despesa.' : data > hoje ? 'A data não pode ser no futuro: lance a despesa depois que ela acontecer.' : null
+  const erroData = !data ? 'Informe a data da despesa.' : null
   const nomeCategoria = categoria ? CATEGORIAS.find((c) => c.id === categoria)?.nome : null
 
   if (detalhes) {
@@ -132,7 +131,7 @@ export function Lancar() {
 
         {etapa === 3 && (
           <form noValidate onSubmit={async (e) => { e.preventDefault(); if (erroData) return; await gravar(await montar()) }} className="grid gap-4">
-            <Campo rotulo="Data da despesa" ajuda="Padrão: hoje." erro={erroData}>{(id) => <Input id={id} type="date" max={hoje} aria-invalid={Boolean(erroData)} value={data} onChange={(e) => setData(e.target.value)} required />}</Campo>
+            <Campo rotulo="Data da despesa" ajuda="Padrão: hoje." erro={erroData}>{(id) => <Input id={id} type="date" aria-invalid={Boolean(erroData)} value={data} onChange={(e) => setData(e.target.value)} required />}</Campo>
             <div className="grid gap-1.5">
               <span className="text-sm font-medium" id="de-quem">De quem é?</span>
               <BotoesBeneficiario valor={beneficiario} aoMudar={setBeneficiario} />
