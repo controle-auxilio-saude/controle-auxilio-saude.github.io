@@ -13,12 +13,13 @@ import type { Configuracoes as Config, Limite } from '@/domain/tipos'
 import { gerarBackup, restaurarBackup } from '@/data/backup'
 import { salvarChaveIa, useChaveIa } from '@/data/chaveIa'
 import { carregarDemo, removerDemo } from '@/data/demo'
-import { excluir, salvar, useAdicionais, useConfig, useLimites } from '@/data/repositorio'
+import { excluir, salvar, useConfig, useLimites } from '@/data/repositorio'
 import { usuarioDoBanco } from '@/data/db'
 import { baixar } from '@/lib/export/relatorio'
 import { useTema, type PreferenciaTema } from '@/lib/tema'
 import { MODELO_PADRAO } from '@/knowledge/ia'
 import { Select } from '../despesas/FormDespesa'
+import { SecaoLimiteExtra } from './LimiteExtra'
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -32,7 +33,6 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 export default function Configuracoes() {
   const config = useConfig()
   const limites = useLimites()
-  const adicionais = useAdicionais()
   const { preferencia, definir } = useTema()
   const [novoLimite, setNovoLimite] = useState<Limite | null>(null)
   const atualizar = (p: Partial<Config>) => config && void salvar('configuracoes', { ...config, ...p })
@@ -72,11 +72,8 @@ export default function Configuracoes() {
         <Aviso nivel="aviso" fonte="IN 334/2026, art. 10, § 8º">{prefs.excedenteAcumulaNoAno ? AVISO_ACUMULA_NO_ANO : 'Desligado: segue a IN 334/2026, art. 10, § 8º — o excedente não gera crédito nem saldo acumulado.'}</Aviso>
       </Secao>
 
-      <Secao titulo="Limite adicional do último bimestre">
-        <p className="text-sm text-muted-foreground">IN 334/2026, art. 10, §§ 4º a 7º. Só informe se houver ato autorizando. Edite pela tela Início (botão abaixo dos meses).</p>
-        {adicionais.length === 0 ? <p className="text-sm">Nenhum informado.</p> : (
-          <ul className="text-sm">{adicionais.map((a) => <li key={a.id}>{a.ano}: <Valor v={a.valor} />{a.ato && ` (${a.ato})`}</li>)}</ul>
-        )}
+      <Secao titulo="Limite extra de fim de ano (nov/dez)">
+        <SecaoLimiteExtra />
       </Secao>
 
       <Secao titulo="Data inicial e ano-base do IR">
