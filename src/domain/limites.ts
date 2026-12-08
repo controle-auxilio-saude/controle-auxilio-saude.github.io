@@ -46,7 +46,7 @@ export interface ResumoMes {
   excedente: number
   /** Saldo vindo dos meses anteriores (só no modo "acumula no ano"; senão 0). */
   saldoAnterior: number
-  /** Parte do excedente coberta pelo limite adicional do bimestre (art. 10, §§ 4º a 7º). */
+  /** Parte do excedente coberta pela verba extra do ano (art. 10, §§ 4º a 7º; D-033). */
   adicionalUsado: number
   solicitado: number
   reembolsado: number
@@ -115,8 +115,9 @@ export interface OpcoesResumo {
  * - Opção "acumula no ano" (D-029): o que passa do limite vira saldo para os meses seguintes do
  *   mesmo ano, reembolsável até o limite de cada mês; o que sobrar em dezembro não passa para o ano
  *   seguinte (§ 8º, "exercício financeiro subsequente").
- * Em ambos, o limite adicional (art. 10, § 4º) cobre o excedente de novembro e dezembro, nessa ordem,
- * sem alterar o limite mensal (§ 7º). Ver D-015.
+ * Em ambos, o limite adicional (art. 10, § 4º) é uma verba extra do ano que cobre o excedente do
+ * próprio ano (pedido do responsável, D-033), sem alterar o limite mensal (§ 7º):
+ * no padrão, o excedente de janeiro a dezembro, nessa ordem; no "acumula", o saldo que sobra em dezembro.
  */
 export function resumoAno(despesas: Despesa[], limites: Limite[], adicionais: LimiteAdicional[], ano: number, opcoes: OpcoesResumo = {}): ResumoAno {
   const acumula = Boolean(opcoes.acumularNoAno)
@@ -132,7 +133,9 @@ export function resumoAno(despesas: Despesa[], limites: Limite[], adicionais: Li
       m.reembolsavel = reais(reemb)
       m.excedente = reais(pendente - reemb)
     }
-    if ((MESES_BIMESTRE_FINAL as readonly number[]).includes(mesDe(m.competencia))) {
+    // padrão: o excedente de cada mês se perde, então o extra cobre mês a mês (jan → dez);
+    // acumula no ano: o excedente segue como saldo, e só o que sobra em dezembro se perderia.
+    if (!acumula || mesDe(m.competencia) === 12) {
       const usado = Math.min(saldoAdicional, centavos(m.excedente))
       saldoAdicional -= usado
       m.adicionalUsado = reais(usado)

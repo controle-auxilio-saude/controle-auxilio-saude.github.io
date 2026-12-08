@@ -91,12 +91,27 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
       await semRolagemLateral(page)
     })
 
-    test('configurações: limite extra de fim de ano explicado em linguagem simples', async ({ page }) => {
+    test('início: aumentar o limite reembolsável com a verba extra da PF', async ({ page }) => {
+      await simularSupabase(page)
+      await entrar(page)
+      const secao = page.getByRole('region', { name: 'Verba extra da PF' })
+      await expect(secao.getByText('A PF liberou verba extra?')).toBeVisible()
+      await secao.getByRole('button', { name: 'Aumentar limite' }).click()
+      const folha = page.getByRole('dialog')
+      await expect(folha.getByText(/cobrir o que passou do limite nos meses do mesmo ano/)).toBeVisible()
+      await folha.getByLabel('Valor extra liberado').fill('75000')
+      await folha.getByRole('button', { name: 'Salvar' }).click()
+      await expect(secao.getByText(/Verba extra da PF em \d{4}: R\$\s750,00/)).toBeVisible()
+      await expect(secao.getByRole('button', { name: 'Alterar' })).toBeVisible()
+      await semRolagemLateral(page)
+    })
+
+    test('configurações: verba extra da PF explicada em linguagem simples', async ({ page }) => {
       await simularSupabase(page)
       await entrar(page)
       await page.goto('./#/mais/configuracoes')
-      await expect(page.getByRole('heading', { name: 'Limite extra de fim de ano (nov/dez)' })).toBeVisible()
-      await expect(page.getByText(/pode liberar um valor a mais para reembolso em novembro e dezembro/)).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Verba extra da PF (aumento do limite)' })).toBeVisible()
+      await expect(page.getByText(/pode liberar no fim do ano uma verba extra por titular/)).toBeVisible()
       await page.getByRole('button', { name: 'Informar' }).first().click()
       await expect(page.getByLabel('Valor extra liberado')).toBeVisible()
       await semRolagemLateral(page)

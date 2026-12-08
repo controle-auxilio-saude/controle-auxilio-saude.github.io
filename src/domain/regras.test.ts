@@ -50,19 +50,20 @@ describe('limite mensal com excedente sem saldo acumulado (IN 334, art. 10)', ()
     expect(limiteVigente(hist, 2026, 4)).toBe(1300)
   })
 
-  it('limite adicional em dezembro cobre o excedente sem mudar o limite mensal (art. 10, §§ 4º e 7º)', () => {
+  it('verba extra cobre o excedente de qualquer mês do ano, sem mudar o limite mensal (art. 10, §§ 4º e 7º; D-033)', () => {
     const adic: LimiteAdicional[] = [{ id: 'a', user_id: U, ano: 2026, valor: 500, ato: null }]
-    const ds = [desp(2000, '2026-12-10'), desp(2000, '2026-10-10')]
+    const ds = [desp(2000, '2026-12-10'), desp(2000, '2026-03-10')]
     const ano = resumoAno(ds, limites, adic, 2026)
-    const dez = ano.meses[11]
-    expect(dez.limite).toBe(1300)
-    expect(dez).toMatchObject({ adicionalUsado: 500, reembolsavel: 1800, excedente: 200 })
-    // outubro não usa o adicional
-    expect(ano.meses[9]).toMatchObject({ adicionalUsado: 0, reembolsavel: 1300, excedente: 700 })
+    // março vem antes: usa o extra primeiro
+    expect(ano.meses[2]).toMatchObject({ limite: 1300, adicionalUsado: 500, reembolsavel: 1800, excedente: 200 })
+    expect(ano.meses[11]).toMatchObject({ adicionalUsado: 0, reembolsavel: 1300, excedente: 700 })
     expect(ano.adicionalUsado).toBe(500)
+    expect(ano.reembolsavel).toBe(3100)
+    // outro ano não usa o extra de 2026
+    expect(resumoAno([desp(2000, '2027-03-10')], limites, adic, 2027).adicionalUsado).toBe(0)
   })
 
-  it('adicional é um saldo único para nov e dez, consumido em ordem', () => {
+  it('verba extra é um saldo único do ano, consumido em ordem', () => {
     const adic: LimiteAdicional[] = [{ id: 'a', user_id: U, ano: 2026, valor: 500, ato: null }]
     const ds = [desp(1700, '2026-11-10'), desp(1700, '2026-12-10')]
     const ano = resumoAno(ds, limites, adic, 2026)
@@ -114,7 +115,7 @@ describe('opção: excedente acumula dentro do ano (D-029)', () => {
     expect(resumoAno(ds, limites, [], 2027, op).meses[0].saldoAnterior).toBe(0)
   })
 
-  it('o saldo usa o limite vigente de cada mês e o adicional de nov/dez', () => {
+  it('o saldo usa o limite vigente de cada mês, e a verba extra cobre o saldo que sobra em dezembro', () => {
     const hist = [lim(1300, '2026-01-01'), lim(1500, '2026-07-01')]
     const adic: LimiteAdicional[] = [{ id: 'a', user_id: U, ano: 2026, valor: 1000, ato: null }]
     const ds = [desp(3000, '2026-06-10'), desp(9000, '2026-11-10')]
@@ -122,9 +123,10 @@ describe('opção: excedente acumula dentro do ano (D-029)', () => {
     expect(a.meses[5]).toMatchObject({ reembolsavel: 1300, excedente: 1700 })
     expect(a.meses[6]).toMatchObject({ saldoAnterior: 1700, reembolsavel: 1500, excedente: 200 })
     expect(a.meses[7]).toMatchObject({ saldoAnterior: 200, reembolsavel: 200, excedente: 0 })
-    // novembro: 9.000 → 1.500 do limite + 1.000 do adicional; saldo 6.500 vai para dezembro
-    expect(a.meses[10]).toMatchObject({ reembolsavel: 2500, adicionalUsado: 1000, excedente: 6500 })
-    expect(a.meses[11]).toMatchObject({ saldoAnterior: 6500, reembolsavel: 1500, excedente: 5000 })
+    // novembro: 9.000 → 1.500 do limite; saldo 7.500 vai para dezembro
+    expect(a.meses[10]).toMatchObject({ reembolsavel: 1500, adicionalUsado: 0, excedente: 7500 })
+    // dezembro: 1.500 do limite + 1.000 da verba extra; 5.000 se perdem em 31/12
+    expect(a.meses[11]).toMatchObject({ saldoAnterior: 7500, reembolsavel: 2500, adicionalUsado: 1000, excedente: 5000 })
     expect(a.totalGasto).toBe(a.reembolsavel + a.excedente)
   })
 

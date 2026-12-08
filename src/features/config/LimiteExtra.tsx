@@ -7,15 +7,15 @@ import type { LimiteAdicional } from '@/domain/tipos'
 import { usuarioDoBanco } from '@/data/db'
 import { salvar, useAdicionais } from '@/data/repositorio'
 
-/** Explicação em linguagem simples do limite adicional (IN 334/2026, art. 10, §§ 4º a 7º). */
+/** Explicação em linguagem simples do limite adicional (IN 334/2026, art. 10, §§ 4º a 7º; D-033). */
 export const EXPLICACAO_LIMITE_EXTRA =
-  'Em alguns anos, a PF pode liberar um valor a mais para reembolso em novembro e dezembro, quando sobra orçamento. Isso só vale se sair um ato oficial autorizando. Se não saiu, deixe em branco: o seu limite mensal continua o mesmo.'
+  'Quando sobra orçamento, a PF pode liberar no fim do ano uma verba extra por titular, que aumenta o quanto você recebe de volta. O app usa esse valor para cobrir o que passou do limite nos meses do mesmo ano. Só informe se saiu um ato oficial autorizando. Se não saiu, deixe em branco: o seu limite mensal continua o mesmo.'
 
 export function FolhaLimiteExtra({ aberta, aoFechar, ano, atual }: { aberta: boolean; aoFechar: () => void; ano: number; atual?: LimiteAdicional }) {
   const [valor, setValor] = useState<number | null>(atual?.valor ?? null)
   const [ato, setAto] = useState(atual?.ato ?? '')
   return (
-    <Folha aberta={aberta} aoFechar={aoFechar} titulo={`Limite extra de fim de ano — ${ano}`} descricao={`${EXPLICACAO_LIMITE_EXTRA} (IN 334/2026, art. 10, §§ 4º a 7º)`}>
+    <Folha aberta={aberta} aoFechar={aoFechar} titulo={`Verba extra da PF — ${ano}`} descricao={`${EXPLICACAO_LIMITE_EXTRA} (IN 334/2026, art. 10, §§ 4º a 7º)`}>
       <div className="grid gap-4">
         <Campo rotulo="Valor extra liberado">{(id) => <CampoMoeda id={id} valor={valor} aoMudar={setValor} />}</Campo>
         <Campo rotulo="Ato que liberou (opcional)" ajuda="Ex.: número da portaria.">{(id) => <Input id={id} value={ato} onChange={(e) => setAto(e.target.value)} />}</Campo>
@@ -24,7 +24,7 @@ export function FolhaLimiteExtra({ aberta, aoFechar, ano, atual }: { aberta: boo
             className="flex-1"
             onClick={async () => {
               await salvar('limites_adicionais', { id: atual?.id ?? crypto.randomUUID(), user_id: usuarioDoBanco(), ano, valor: valor ?? 0, ato: ato || null, deleted: !valor })
-              toast.success(valor ? 'Limite extra salvo.' : 'Limite extra removido.')
+              toast.success(valor ? 'Verba extra salva: o reembolsável do ano foi atualizado.' : 'Verba extra removida.')
               aoFechar()
             }}
           >

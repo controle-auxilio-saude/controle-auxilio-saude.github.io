@@ -1,14 +1,15 @@
-import { BarChart3, ChevronRight, Hand } from 'lucide-react'
-import { useMemo } from 'react'
+import { BarChart3, ChevronRight, Hand, TrendingUp } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Aviso, Cabecalho, Carregando, Valor } from '@/components/comum'
 import { SeletorAno } from '@/components/SeletorAno'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { anoDe, competencia, MESES } from '@/domain/datas'
-import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, MESES_BIMESTRE_FINAL, resumoAno, type ResumoMes } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, resumoAno, type ResumoMes } from '@/domain/limites'
 import { useAdicionais, useConfig, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
 import { resumoRecebimentos } from '@/domain/recebimentos'
-import { cn } from '@/lib/utils'
+import { FolhaLimiteExtra } from '../config/LimiteExtra'
 
 const COR_SITUACAO = { aberto: 'secondary', solicitado: 'outline', pago: 'default' } as const
 const ROTULO_SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as const
@@ -25,7 +26,7 @@ function CartaoMes({ m, acumula }: { m: ResumoMes; acumula: boolean }) {
         <span>Reembolsável: <Valor v={m.reembolsavel} /></span>
         {m.saldoAnterior > 0 && <span>Saldo anterior: <Valor v={m.saldoAnterior} /></span>}
         {m.excedente > 0 && <span className="text-amber-700 dark:text-amber-400">{acumula ? 'Saldo p/ próximo mês' : 'Excedente'}: <Valor v={m.excedente} /></span>}
-        {m.adicionalUsado > 0 && <span className="text-primary">Adicional: <Valor v={m.adicionalUsado} /></span>}
+        {m.adicionalUsado > 0 && <span className="text-primary">Verba extra: <Valor v={m.adicionalUsado} /></span>}
       </div>
     </Link>
   )
@@ -50,6 +51,7 @@ export function Inicio() {
 
   const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno }), [despesas, limites, adicionais, ano, acumularNoAno])
   const adicionalDoAno = adicionais.find((a) => a.ano === ano)
+  const [editandoExtra, setEditandoExtra] = useState(false)
 
   if (!despesas) return <Carregando linhas={6} />
 
@@ -71,6 +73,27 @@ export function Inicio() {
           </div>
         ))}
       </section>
+
+      {/* aumento do limite reembolsável: verba extra liberada pela PF (IN 334/2026, art. 10, §§ 4º a 7º) */}
+      <section aria-label="Verba extra da PF" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/5">
+        <TrendingUp className="size-6 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1 basis-48">
+          {adicionalDoAno ? (
+            <>
+              <p className="font-medium">Verba extra da PF em {ano}: <Valor v={adicionalDoAno.valor} /></p>
+              <p className="text-xs text-muted-foreground">Já somada ao reembolsável. Usada: <Valor v={resumo.adicionalUsado} />{adicionalDoAno.ato && ` · ${adicionalDoAno.ato}`}</p>
+            </>
+          ) : (
+            <>
+              <p className="font-medium">A PF liberou verba extra?</p>
+              <p className="text-xs text-muted-foreground">Informe o valor para aumentar o seu limite reembolsável de {ano}.</p>
+            </>
+          )}
+        </div>
+        <Button variant="outline" onClick={() => setEditandoExtra(true)}>{adicionalDoAno ? 'Alterar' : 'Aumentar limite'}</Button>
+      </section>
+      {editandoExtra && <FolhaLimiteExtra key={ano} aberta ano={ano} atual={adicionalDoAno} aoFechar={() => setEditandoExtra(false)} />}
+
       {resumo.excedente > 0 && (
         <div className="mb-4">
           {resumo.acumulaNoAno ? (
@@ -86,7 +109,7 @@ export function Inicio() {
       </p>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" aria-label={`Meses de ${ano}`}>
         {resumo.meses.map((m) => (
-          <li key={m.mes} className={cn((MESES_BIMESTRE_FINAL as readonly number[]).includes(m.mes) && adicionalDoAno && 'rounded-xl ring-2 ring-primary/30')}>
+          <li key={m.mes}>
             <CartaoMes m={m} acumula={resumo.acumulaNoAno} />
           </li>
         ))}

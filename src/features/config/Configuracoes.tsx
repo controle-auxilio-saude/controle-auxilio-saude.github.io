@@ -72,7 +72,7 @@ export default function Configuracoes() {
         <Aviso nivel="aviso" fonte="IN 334/2026, art. 10, § 8º">{prefs.excedenteAcumulaNoAno ? AVISO_ACUMULA_NO_ANO : 'Desligado: segue a IN 334/2026, art. 10, § 8º — o excedente não gera crédito nem saldo acumulado.'}</Aviso>
       </Secao>
 
-      <Secao titulo="Limite extra de fim de ano (nov/dez)">
+      <Secao titulo="Verba extra da PF (aumento do limite)">
         <SecaoLimiteExtra />
       </Secao>
 

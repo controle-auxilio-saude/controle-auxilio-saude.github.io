@@ -76,16 +76,16 @@ export function Mes() {
           <div><dt className="text-muted-foreground">Reembolsável</dt><dd className="font-semibold text-primary"><Valor v={m.reembolsavel} /></dd></div>
           {acumularNoAno && <div><dt className="text-muted-foreground">Saldo vindo dos meses anteriores</dt><dd><Valor v={m.saldoAnterior} /></dd></div>}
           <div><dt className="text-muted-foreground">{acumularNoAno ? 'Saldo para o próximo mês' : 'Excedente'}</dt><dd><Valor v={m.excedente} /></dd></div>
-          {m.adicionalUsado > 0 && <div><dt className="text-muted-foreground">Limite adicional usado</dt><dd><Valor v={m.adicionalUsado} /></dd></div>}
+          {m.adicionalUsado > 0 && <div><dt className="text-muted-foreground">Verba extra usada</dt><dd><Valor v={m.adicionalUsado} /></dd></div>}
           <div><dt className="text-muted-foreground">Solicitado</dt><dd><Valor v={m.solicitado} /></dd></div>
           <div><dt className="text-muted-foreground">Reembolsado</dt><dd><Valor v={m.reembolsado} /></dd></div>
           <div><dt className="text-muted-foreground">Glosado</dt><dd><Valor v={m.glosado} /></dd></div>
         </dl>
         {m.excedente > 0 && <div className="mt-3"><Aviso nivel="aviso">{acumularNoAno ? (m.mes === 12 ? `Saldo que sobra em dezembro não passa para o ano seguinte. ${AVISO_ACUMULA_NO_ANO}` : AVISO_ACUMULA_NO_ANO) : AVISO_EXCEDENTE}</Aviso></div>}
         {m.limite === 0 && <div className="mt-3"><Aviso>Não há limite cadastrado para este mês. Ajuste o histórico em Mais → Configurações.</Aviso></div>}
-        {(mes === 11 || mes === 12) && m.adicionalUsado === 0 && m.excedente > 0 && (
+        {m.adicionalUsado === 0 && m.excedente > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Fim de ano: se a PF liberar um limite extra para novembro e dezembro, informe em <Link to="/mais/configuracoes" className="font-medium text-primary underline">Configurações → Limite extra de fim de ano</Link>.
+            Se a PF liberar verba extra no fim do ano, informe na <Link to={`/?ano=${ano}`} className="font-medium text-primary underline">página de Início</Link> (botão “Aumentar limite”).
           </p>
         )}
       </section>
