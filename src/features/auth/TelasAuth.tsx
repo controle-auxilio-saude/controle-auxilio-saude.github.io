@@ -25,7 +25,7 @@ function Moldura({ titulo, children, rodapeExtra }: { titulo: string; children: 
           <p className="font-semibold leading-tight">{NOME_APP}</p>
         </div>
         <div className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/5 sm:p-6">
-          <h1 className="mb-4 text-xl font-semibold">{titulo}</h1>
+          <h1 className="mb-4 text-xl font-bold tracking-wide uppercase">{titulo}</h1>
           {!supabaseConfigurado && (
             <div className="mb-4">
               <Aviso nivel="erro">Supabase não configurado: defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.</Aviso>

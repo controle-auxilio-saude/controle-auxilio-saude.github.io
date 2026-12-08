@@ -27,7 +27,7 @@ export default function Assistente() {
           <p className="text-sm text-muted-foreground">Passo {passo} de 3</p>
           {passo === 1 && (
             <div className="grid gap-4">
-              <h1 className="text-xl font-semibold">Olá{perfil?.nome ? `, ${perfil.nome.split(' ')[0]}` : ''}!</h1>
+              <h1 className="text-xl font-bold tracking-wide uppercase">Olá{perfil?.nome ? `, ${perfil.nome.split(' ')[0]}` : ''}!</h1>
               <p>Este app ajuda a controlar seus gastos com saúde, os reembolsos do auxílio-saúde e a montar a documentação. Ele <strong>não</strong> envia pedidos ao portal oficial.</p>
               <Aviso nivel="aviso" fonte="IN 334/2026, art. 10; resumo jornalístico (fonte secundária)">{AVISO_LIMITE_PADRAO}</Aviso>
               <Button size="lg" onClick={() => setPasso(2)}>Começar</Button>
@@ -35,14 +35,14 @@ export default function Assistente() {
           )}
           {passo === 2 && (
             <div className="grid gap-4">
-              <h1 className="text-xl font-semibold">Seus dados de titular (opcional)</h1>
+              <h1 className="text-xl font-bold tracking-wide uppercase">Seus dados de titular (opcional)</h1>
               {titular && <FormTitular titular={titular} aoSalvar={() => setPasso(3)} />}
               <Button variant="ghost" onClick={() => setPasso(3)}>Pular</Button>
             </div>
           )}
           {passo === 3 && (
             <div className="grid gap-4">
-              <h1 className="text-xl font-semibold">Dependentes (opcional)</h1>
+              <h1 className="text-xl font-bold tracking-wide uppercase">Dependentes (opcional)</h1>
               <ListaDependentes />
               <Button size="lg" onClick={concluir}>Concluir</Button>
             </div>

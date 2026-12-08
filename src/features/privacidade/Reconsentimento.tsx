@@ -34,7 +34,7 @@ export default function Reconsentimento() {
       <main className="mx-auto w-full max-w-xl flex-1 p-4">
         <div className="mb-4 flex items-center gap-3"><Logo /><span className="font-semibold">{NOME_APP}</span></div>
         <div className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
-          <h1 className="text-xl font-semibold">Atualizamos a Política de Privacidade</h1>
+          <h1 className="text-xl font-bold tracking-wide uppercase">Atualizamos a Política de Privacidade</h1>
           <p className="text-sm">A nova versão ({DATA_POLITICA}) explica melhor quais dados o app guarda, onde ficam (servidores nos Estados Unidos) e como exercer os seus direitos. Para continuar usando o app, leia e confirme.</p>
           <Link to="/privacidade" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">Ler a Política de Privacidade</Link>
           {/* REVISÃO JURÍDICA */}

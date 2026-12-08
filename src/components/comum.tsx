@@ -1,4 +1,4 @@
-import { AlertTriangle, Info, OctagonAlert } from 'lucide-react'
+import { AlertTriangle, ChevronLeft, Info, OctagonAlert } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -30,16 +30,36 @@ export function Folha({ aberta, aoFechar, titulo, descricao, children, larga }: 
   )
 }
 
-export function Cabecalho({ titulo, subtitulo, voltar, acoes }: { titulo: string; subtitulo?: ReactNode; voltar?: string; acoes?: ReactNode }) {
+/** Botão "voltar" padrão do app: seta à esquerda, área de toque de 44 px. */
+export function BotaoVoltarIcone({ para, aoClicar, rotulo = 'Voltar' }: { para?: string; aoClicar?: () => void; rotulo?: string }) {
+  const classe = '-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted'
+  if (para) {
+    return (
+      <Link to={para} className={classe} aria-label={rotulo}>
+        <ChevronLeft className="size-6" aria-hidden />
+      </Link>
+    )
+  }
+  return (
+    <button type="button" onClick={aoClicar} className={classe} aria-label={rotulo}>
+      <ChevronLeft className="size-6" aria-hidden />
+    </button>
+  )
+}
+
+/**
+ * Cabeçalho padrão das telas: seta de voltar (opcional) ao lado do título, título em maiúsculas
+ * (só visual, via CSS: o leitor de tela lê normalmente) e um espaço ao lado do título (ex.: ano).
+ */
+export function Cabecalho({ titulo, subtitulo, voltar, aoVoltar, rotuloVoltar, aoLado, acoes }: { titulo: string; subtitulo?: ReactNode; voltar?: string; aoVoltar?: () => void; rotuloVoltar?: string; aoLado?: ReactNode; acoes?: ReactNode }) {
   return (
     <header className="mb-4 flex items-start gap-2">
-      {voltar && (
-        <Link to={voltar} className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" aria-label="Voltar">
-          <span aria-hidden className="text-2xl leading-none">‹</span>
-        </Link>
-      )}
+      {(voltar || aoVoltar) && <BotaoVoltarIcone para={voltar} aoClicar={aoVoltar} rotulo={rotuloVoltar} />}
       <div className="min-w-0 flex-1">
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{titulo}</h1>
+        <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
+          <h1 className="text-base font-bold tracking-wide uppercase min-[380px]:text-lg min-[400px]:text-xl sm:text-2xl">{titulo}</h1>
+          {aoLado}
+        </div>
         {subtitulo && <p className="text-sm text-muted-foreground">{subtitulo}</p>}
       </div>
       {acoes && <div className="flex shrink-0 gap-2">{acoes}</div>}
