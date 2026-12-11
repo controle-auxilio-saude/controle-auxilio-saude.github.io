@@ -1,3 +1,4 @@
+import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -127,7 +128,7 @@ export function Lancar() {
                 )
               })}
             </ul>
-            <Button variant="outline" size="lg" className="lg:w-72 lg:justify-self-start" onClick={voltar}>Voltar</Button>
+            <Button variant="outline" size="lg" className="min-h-14 w-full justify-self-center border-2 border-primary/50 bg-primary/15 text-lg font-bold hover:bg-primary/25 dark:border-primary/50 dark:bg-primary/15 dark:hover:bg-primary/25 sm:w-96 lg:min-h-16 lg:text-xl" onClick={voltar}><ChevronLeft className="size-6" aria-hidden /> Voltar</Button>
           </div>
         )}
 
@@ -140,7 +141,7 @@ export function Lancar() {
             </div>
             <Button type="submit" size="lg" disabled={Boolean(erroData)}>Salvar {formatarBRL(valor)}</Button>
             <Button type="button" variant="outline" disabled={Boolean(erroData)} onClick={async () => setDetalhes(await montar())}>Mais detalhes (prestador, documentos, anexos)</Button>
-            <Button type="button" variant="outline" size="lg" onClick={voltar}>Voltar</Button>
+            <Button type="button" variant="outline" size="lg" className="min-h-14 w-full justify-self-center border-2 border-primary/50 bg-primary/15 text-lg font-bold hover:bg-primary/25 dark:border-primary/50 dark:bg-primary/15 dark:hover:bg-primary/25 sm:w-96 lg:min-h-16 lg:text-xl" onClick={voltar}><ChevronLeft className="size-6" aria-hidden /> Voltar</Button>
           </form>
         )}
       </div>
