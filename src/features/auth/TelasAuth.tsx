@@ -301,16 +301,16 @@ export function EsqueciSenha() {
         </form>
       ) : (
         <form onSubmit={redefinir} className="grid gap-4" noValidate>
-          <Aviso>Se o e-mail estiver cadastrado, você vai receber um código de 6 dígitos (ou um link). O código vale por 10 minutos.</Aviso>
-          <Campo rotulo="Código de 6 dígitos">
+          <Aviso>Se o e-mail estiver cadastrado, você vai receber um código (ou um link). Se não chegar em alguns minutos, olhe a caixa de spam. O código vale por pouco tempo: se expirar, peça outro.</Aviso>
+          <Campo rotulo="Código recebido por e-mail">
             {(id) => (
-              <Input id={id} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} className="text-center text-2xl tracking-[0.5em]" />
+              <Input id={id} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6,8}" maxLength={8} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 8))} className="text-center text-2xl tracking-[0.5em]" />
             )}
           </Campo>
           <Campo rotulo="Nova senha" ajuda={AJUDA_SENHA}>{(id) => <CampoSenha id={id} valor={senha} aoMudar={setSenha} autoComplete="new-password" mostrarForca />}</Campo>
           <Campo rotulo="Confirme a nova senha">{(id) => <CampoSenha id={id} valor={confirma} aoMudar={setConfirma} autoComplete="new-password" />}</Campo>
           {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
-          <Button type="submit" size="lg" disabled={enviando || codigo.length !== 6}>{enviando ? 'Salvando…' : 'Salvar nova senha'}</Button>
+          <Button type="submit" size="lg" disabled={enviando || codigo.length < 6}>{enviando ? 'Salvando…' : 'Salvar nova senha'}</Button>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={espera > 0 || enviando} onClick={() => void pedir()}>{espera > 0 ? `Reenviar código (${espera}s)` : 'Reenviar código'}</Button>
             <Button type="button" variant="ghost" onClick={() => { setEtapa('email'); setCodigo('') }}>Trocar e-mail</Button>
@@ -355,7 +355,7 @@ export function NovaSenha() {
 
 /**
  * "Confirme seu e-mail": usada quando a confirmação de e-mail está ligada no Supabase (D-030).
- * Código de 6 dígitos (template com {{ .Token }}) ou link do e-mail; reenvio com intervalo de 60 s.
+ * Código recebido por e-mail (template com {{ .Token }}) ou link do e-mail; reenvio com intervalo de 60 s.
  */
 export function ConfirmarEmail() {
   const [params] = useSearchParams()

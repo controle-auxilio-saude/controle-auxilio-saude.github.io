@@ -49,7 +49,7 @@ test('cadastro → assistente → sair → login → recuperação de senha', as
   await expect(page.getByRole('button', { name: /Reenviar código \(\d+s\)/ })).toBeDisabled()
   const { data, error } = await admin().auth.admin.generateLink({ type: 'recovery', email })
   expect(error).toBeNull()
-  await page.getByLabel('Código de 6 dígitos').fill(data.properties!.email_otp)
+  await page.getByLabel('Código recebido por e-mail').fill(data.properties!.email_otp)
   await page.getByLabel('Nova senha', { exact: true }).fill('NovaSenha456')
   await page.getByLabel('Confirme a nova senha').fill('NovaSenha456')
   await page.getByRole('button', { name: 'Salvar nova senha' }).click()
