@@ -57,7 +57,7 @@ export function Mes() {
       }}
     >
       {/* voltar ao ano: botão próprio, separado das setas de troca de mês */}
-      <Link to={`/?ano=${ano}`} className={buttonVariants({ variant: 'outline', className: 'mb-3' })}>
+      <Link to={`/?ano=${ano}`} className={buttonVariants({ variant: 'outline', className: 'mb-3 font-semibold tracking-wide uppercase' })}>
         <ChevronLeft aria-hidden /> Voltar para {ano}
       </Link>
       <header className="mb-4 flex items-center gap-2">

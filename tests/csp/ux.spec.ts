@@ -57,6 +57,7 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
       const [bv, ba] = [await voltar.boundingBox(), await anterior.boundingBox()]
       expect(bv!.y + bv!.height).toBeLessThanOrEqual(ba!.y) // fica acima, em outra linha
       await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('text-transform', 'uppercase')
+      await expect(voltar).toHaveCSS('text-transform', 'uppercase')
       await voltar.click()
       await expect(page.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
       await semRolagemLateral(page)
