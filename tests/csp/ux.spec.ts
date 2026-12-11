@@ -78,7 +78,8 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
       await page.getByRole('button', { name: 'Voltar ao passo 1' }).click()
       await expect(page.getByText('Passo 1 de 3')).toBeVisible()
       await page.getByRole('button', { name: 'Continuar' }).click()
-      await expect(page.getByRole('button', { name: 'Voltar', exact: true })).toHaveClass(/border-border/)
+      await expect(page.getByRole('button', { name: 'Voltar', exact: true })).toHaveClass(/bg-primary\/15/)
+      await expect(page.getByRole('button', { name: 'Voltar', exact: true })).toHaveCSS('font-weight', '700')
       await cartao.click()
       // passo 3: resumo "R$ 500,00 em Medicamentos"
       await expect(page.getByText('Passo 3 de 3')).toBeVisible()
