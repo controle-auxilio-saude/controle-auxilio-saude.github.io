@@ -85,7 +85,7 @@ export function AppShell() {
         <button
           type="button"
           onClick={() => navegar('/lancar')}
-          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition active:scale-95 lg:right-8 lg:bottom-8"
+          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 hover:bg-primary/90 active:scale-95 lg:right-8 lg:bottom-8"
           aria-label="Nova despesa"
         >
           <Plus className="size-7" aria-hidden />

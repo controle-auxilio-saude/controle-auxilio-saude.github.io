@@ -143,6 +143,21 @@ body {
   body {
     @apply bg-background text-foreground;
   }
+  /* mãozinha ao passar o mouse em tudo que é clicável (o Tailwind 4 deixa o cursor padrão nos botões) */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='radio'],
+  [role='tab'],
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
   html {
     @apply font-sans;
   }

@@ -175,3 +175,15 @@ test.describe('relatórios ligados ao que foi lançado e recebido', () => {
     await expect(page.getByText(/Solicitado/).first()).toBeVisible()
   })
 })
+
+test('cursor de mãozinha no botão + e nos botões clicáveis', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await simularSupabase(page)
+  await entrar(page)
+  await expect(page.getByRole('button', { name: 'Nova despesa' })).toHaveCSS('cursor', 'pointer')
+  await page.goto('./#/lancar')
+  await expect(page.getByRole('button', { name: 'Continuar' })).toHaveCSS('cursor', 'not-allowed') // desabilitado sem valor
+  await page.getByLabel('Quanto você pagou?').fill('5000')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('button', { name: 'Medicamentos', exact: true })).toHaveCSS('cursor', 'pointer')
+})
