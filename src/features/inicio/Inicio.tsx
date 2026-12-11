@@ -117,7 +117,7 @@ export function Inicio() {
 
       <Link to={`/graficos?aba=ano&ano=${ano}`} className="mt-4 flex min-h-14 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/5 hover:ring-primary/40">
         <BarChart3 className="size-6 shrink-0 text-primary" aria-hidden />
-        <span className="flex-1"><span className="block font-medium">Gráficos e tabela de {ano}</span><span className="block text-xs text-muted-foreground">Em Relatórios: painel, gráfico do ano e downloads em Excel, PDF e Word</span></span>
+        <span className="flex-1"><span className="block font-medium">Gráficos e Tabela de {ano}</span><span className="block text-xs text-muted-foreground">Em Relatórios: painel, gráfico do ano e downloads em Excel, PDF e Word</span></span>
         <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
       </Link>
     </>

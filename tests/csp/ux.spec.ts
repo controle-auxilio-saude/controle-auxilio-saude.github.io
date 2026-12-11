@@ -38,7 +38,7 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
       // gráfico e tabela saíram do início; atalho para Relatórios
       await expect(page.getByRole('heading', { name: /Gráfico/ })).toHaveCount(0)
       await expect(page.getByText(/Limite adicional/)).toHaveCount(0)
-      await page.getByRole('link', { name: /Gráficos e tabela de/ }).click()
+      await page.getByRole('link', { name: /Gráficos e Tabela de/ }).click()
       await expect(page.getByRole('tab', { name: 'Ano a ano' })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('heading', { name: /Tabela de/ })).toBeVisible()
       await semRolagemLateral(page)
