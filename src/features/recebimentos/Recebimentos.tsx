@@ -11,19 +11,33 @@ import type { FormaRecebimento, Recebimento } from '@/domain/tipos'
 import { usuarioDoBanco } from '@/data/db'
 import { excluir, restaurar, salvar, useDespesas, useRecebimentos } from '@/data/repositorio'
 import { Select } from '../despesas/FormDespesa'
+import { escolherPessoa, usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
+import { daSelecao, FAMILIA, titularDoRegistro } from '@/domain/titulares'
+import { Badge } from '@/components/ui/badge'
 
 function FormRecebimento({ inicial, aoFechar }: { inicial: Recebimento; aoFechar: () => void }) {
   const [r, setR] = useState(inicial)
+  const p = usePessoas()
+  const idTitular = titularDoRegistro(r, p.titulares)
   async function enviar(e: FormEvent) {
     e.preventDefault()
     if (!r.valor || r.valor <= 0) return toast.error('Informe o valor recebido.')
     if (!r.data_recebimento) return toast.error('Informe a data do recebimento.')
     await salvar('recebimentos', r)
-    toast.success('Recebimento salvo.')
+    toast.success(p.varios ? `Recebimento de ${p.nomePorId(idTitular)} salvo.` : 'Recebimento salvo.')
+    // a lista precisa mostrar a pessoa do recebimento
+    if (p.varios && p.sel !== FAMILIA && idTitular && p.sel !== idTitular) escolherPessoa(idTitular)
     aoFechar()
   }
   return (
     <form onSubmit={enviar} className="grid gap-4" noValidate>
+      {p.varios && (
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">De quem é o recebimento?</span>
+          <SeletorPessoa comFamilia={false} rotulo="De quem é o recebimento?" valor={idTitular} aoMudar={(v) => setR({ ...r, titular_id: v })} />
+        </div>
+      )}
       <Campo rotulo="Valor recebido">{(id) => <CampoMoeda id={id} valor={r.valor || null} aoMudar={(v) => setR({ ...r, valor: v ?? 0 })} autoFocus />}</Campo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Data do recebimento">{(id) => <Input id={id} type="date" value={r.data_recebimento} onChange={(e) => setR({ ...r, data_recebimento: e.target.value })} required />}</Campo>
@@ -50,9 +64,11 @@ export default function Recebimentos() {
   const [editando, setEditando] = useState<Recebimento | null>(null)
   const anos = useMemo(() => [...new Set([new Date().getFullYear(), ...recebimentos.map((r) => anoDe(r.data_recebimento))])].sort((a, b) => b - a), [recebimentos])
   const [ano, setAno] = useState(new Date().getFullYear())
-  const resumo = useMemo(() => resumoRecebimentos(recebimentos, despesas ?? [], ano), [recebimentos, despesas, ano])
-  const doAno = recebimentos.filter((r) => anoDe(r.data_recebimento) === ano)
-  const novo = (): Recebimento => ({ id: crypto.randomUUID(), user_id: usuarioDoBanco(), data_recebimento: hojeISO(), valor: 0, forma: 'contracheque', competencia_referencia: null, observacoes: null })
+  const p = usePessoas()
+  const daPessoa = useMemo(() => daSelecao(recebimentos, p.sel, p.titulares), [recebimentos, p.sel, p.titulares])
+  const resumo = useMemo(() => resumoRecebimentos(daPessoa, daSelecao(despesas ?? [], p.sel, p.titulares), ano), [daPessoa, despesas, ano, p.sel, p.titulares])
+  const doAno = daPessoa.filter((r) => anoDe(r.data_recebimento) === ano)
+  const novo = (): Recebimento => ({ id: crypto.randomUUID(), user_id: usuarioDoBanco(), titular_id: p.titularParaLancar, data_recebimento: hojeISO(), valor: 0, forma: 'contracheque', competencia_referencia: null, observacoes: null })
 
   if (!despesas) return <Carregando />
 
@@ -60,6 +76,7 @@ export default function Recebimentos() {
     <>
       <Cabecalho titulo="Valores recebidos" subtitulo="Registre o que você recebeu do auxílio-saúde: valor, data e forma." acoes={<Button onClick={() => setEditando(novo())}><Plus aria-hidden /> Novo</Button>} />
 
+      <SeletorPessoa className="mb-4" />
       <div className="mb-4 flex items-center gap-2">
         <label htmlFor="ano-receb" className="text-sm">Ano</label>
         <Select id="ano-receb" className="w-32" value={ano} onChange={(e) => setAno(Number(e.target.value))}>
@@ -100,7 +117,7 @@ export default function Recebimentos() {
           {doAno.map((r) => (
             <li key={r.id} className="flex items-center gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/5">
               <div className="min-w-0 flex-1">
-                <p className="font-medium"><Valor v={r.valor} /> · {FORMAS_RECEBIMENTO[r.forma]}</p>
+                <p className="flex flex-wrap items-center gap-1.5 font-medium"><span><Valor v={r.valor} /> · {FORMAS_RECEBIMENTO[r.forma]}</span>{p.varios && p.sel === FAMILIA && <Badge variant="outline" className="border-primary/50 text-[11px] text-primary">{p.nomePorId(r.titular_id)}</Badge>}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   Recebido em {formatarData(r.data_recebimento)}
                   {r.competencia_referencia && ` · ref. ${nomeCompetencia(r.competencia_referencia)}`}

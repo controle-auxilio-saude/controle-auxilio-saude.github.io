@@ -11,6 +11,9 @@ import { formatarData } from '@/domain/datas'
 import { GLOSA_DESCRICAO, GLOSA_O_QUE_E, ORDEM_STATUS, STATUS } from '@/domain/status'
 import type { Despesa } from '@/domain/tipos'
 import { useDependentes, useDespesas, usePerfil } from '@/data/repositorio'
+import { usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
+import { daSelecao } from '@/domain/titulares'
 import { baixar } from '@/lib/export/relatorio'
 import { gerarRecursoPdf } from '@/lib/export/recurso'
 import { formatarBRL } from '@/domain/dinheiro'
@@ -20,13 +23,15 @@ export default function Glosas() {
   const dependentes = useDependentes()
   const perfil = usePerfil()
   const [sel, setSel] = useState<Despesa | null>(null)
+  const pessoas = usePessoas()
   if (!despesas) return <Carregando />
-  const glosadas = despesas.filter((d) => d.glosa).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa))
-  const nomeBenef = (d: Despesa) => (d.beneficiario_id ? (dependentes.find((x) => x.id === d.beneficiario_id)?.nome ?? 'Dependente') : (perfil?.nome ?? 'Titular'))
+  const glosadas = daSelecao(despesas, pessoas.sel, pessoas.titulares).filter((d) => d.glosa).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa))
+  const nomeBenef = (d: Despesa) => (d.beneficiario_id ? (dependentes.find((x) => x.id === d.beneficiario_id)?.nome ?? 'Dependente') : pessoas.varios ? pessoas.nomePorId(d.titular_id) : (perfil?.nome ?? 'Titular'))
 
   return (
     <>
       <Cabecalho titulo="Glosas e recursos" voltar="/mais" />
+      <SeletorPessoa className="-mt-2 mb-4" />
       <Aviso fonte="Guia de Glosa; Comunicado de Fases">{GLOSA_O_QUE_E} {GLOSA_DESCRICAO}</Aviso>
 
       <h2 className="mt-6 mb-2 font-semibold">Despesas glosadas</h2>

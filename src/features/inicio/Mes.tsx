@@ -7,7 +7,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { anoDe, competencia, mesDe, nomeCompetencia } from '@/domain/datas'
-import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, resumoAno } from '@/domain/limites'
+import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE } from '@/domain/limites'
+import { daSelecao, FAMILIA, resumoDaSelecao } from '@/domain/titulares'
+import { usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
 import { gerarObservacao } from '@/domain/observacao'
 import { useAdicionais, useConfig, useDependentes, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
 import { ItemDespesa } from '../despesas/ItemDespesa'
@@ -36,8 +39,9 @@ export function Mes() {
 
   const ano = anoDe(comp)
   const mes = mesDe(comp)
-  const m = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }).meses[mes - 1], [despesas, limites, adicionais, ano, mes, acumularNoAno, recebimentos])
-  const doMes = useMemo(() => (despesas ?? []).filter((d) => d.competencia === comp).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa)), [despesas, comp])
+  const p = usePessoas()
+  const m = useMemo(() => resumoDaSelecao(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }, p.titulares, p.sel).meses[mes - 1], [despesas, limites, adicionais, ano, mes, acumularNoAno, recebimentos, p.titulares, p.sel])
+  const doMes = useMemo(() => daSelecao(despesas ?? [], p.sel, p.titulares).filter((d) => d.competencia === comp).sort((a, b) => b.data_despesa.localeCompare(a.data_despesa)), [despesas, comp, p.sel, p.titulares])
 
   if (!/^\d{4}-\d{2}$/.test(comp)) return <Vazio titulo="Mês inválido" />
   if (!despesas) return <Carregando />
@@ -66,6 +70,8 @@ export function Mes() {
         <Button variant="outline" size="icon" onClick={() => ir(1)} aria-label="Próximo mês"><ChevronRight /></Button>
       </header>
 
+      <SeletorPessoa className="mb-4 justify-center" />
+
       <section aria-label="Resumo do mês" className="mb-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-sm text-muted-foreground">Total gasto ({m.quantidade} nota{m.quantidade === 1 ? '' : 's'})</span>
@@ -73,7 +79,7 @@ export function Mes() {
         </div>
         <Valor v={m.totalGasto} className="block text-3xl font-bold" />
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-          <div><dt className="text-muted-foreground">Limite mensal vigente</dt><dd><Valor v={m.limite} /></dd></div>
+          <div><dt className="text-muted-foreground">{p.varios && p.sel === FAMILIA ? `Limites somados (${p.titulares.length} titulares)` : 'Limite mensal vigente'}</dt><dd><Valor v={m.limite} /></dd></div>
           <div><dt className="text-muted-foreground">Reembolsável</dt><dd className="font-semibold text-primary"><Valor v={m.reembolsavel} /></dd></div>
           {acumularNoAno && <div><dt className="text-muted-foreground">Saldo vindo dos meses anteriores</dt><dd><Valor v={m.saldoAnterior} /></dd></div>}
           <div><dt className="text-muted-foreground">{acumularNoAno ? 'Saldo para o próximo mês' : 'Excedente'}</dt><dd><Valor v={m.excedente} /></dd></div>
@@ -116,6 +122,7 @@ export function Mes() {
               key={d.id}
               d={d}
               dependentes={dependentes}
+              nomeTitular={p.varios && p.sel === FAMILIA ? p.nomePorId(d.titular_id) : undefined}
               selecionavel={modoSelecao}
               selecionado={selecao.has(d.id)}
               aoSelecionar={(v) => setSelecao((s) => { const n = new Set(s); if (v) n.add(d.id); else n.delete(d.id); return n })}

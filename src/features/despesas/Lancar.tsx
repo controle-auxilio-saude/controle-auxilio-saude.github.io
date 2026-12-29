@@ -15,6 +15,9 @@ import type { ValorBeneficiario } from '@/domain/parentesco'
 import { BotoesBeneficiario } from './SeletorBeneficiario'
 import { usuarioDoBanco } from '@/data/db'
 import { FormDespesa } from './FormDespesa'
+import { escolherPessoa, usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
+import { FAMILIA } from '@/domain/titulares'
 import { ICONES, CORES } from './IconeCategoria'
 
 /**
@@ -32,6 +35,10 @@ export function Lancar() {
   const [data, setData] = useState(dataPadrao)
   const [beneficiario, setBeneficiario] = useState<ValorBeneficiario>('titular')
   const [detalhes, setDetalhes] = useState<Despesa | null>(null)
+  const p = usePessoas()
+  // para quem é o lançamento (D-035): o titular escolhido nas telas, ou o principal se a escolha for a Família
+  const [paraQuem, setParaQuem] = useState<string | null>(null)
+  const titularId = paraQuem ?? p.titularParaLancar
 
   const montar = async () =>
     novaDespesa({
@@ -42,6 +49,7 @@ export function Lancar() {
       data_despesa: data,
       competencia: comp ?? competenciaDe(data),
       beneficiario_id: await resolverBeneficiario(beneficiario),
+      titular_id: titularId,
     })
 
   async function gravar(d: Despesa, arquivos: File[] = []) {
@@ -58,7 +66,9 @@ export function Lancar() {
         toast.error(`A despesa foi salva, mas o anexo "${f.name}" não. Abra a despesa e anexe de novo.`)
       }
     }
-    toast.success(`Despesa de ${formatarBRL(d.valor_pago)} lançada em ${nomeCompetencia(d.competencia)}.`)
+    toast.success(`Despesa de ${formatarBRL(d.valor_pago)} lançada em ${nomeCompetencia(d.competencia)}${p.varios ? ` para ${p.nomePorId(d.titular_id)}` : ''}.`)
+    // a tela do mês precisa mostrar a pessoa do lançamento
+    if (p.varios && p.sel !== FAMILIA && p.sel !== d.titular_id && d.titular_id) escolherPessoa(d.titular_id)
     navegar(`/mes/${d.competencia}`)
   }
 
@@ -85,6 +95,12 @@ export function Lancar() {
     <>
       <Cabecalho titulo="Lançar despesa" subtitulo={`Passo ${etapa} de 3${comp ? ` · ${nomeCompetencia(comp)}` : ''}`} aoVoltar={voltar} rotuloVoltar={etapa === 1 ? 'Voltar' : `Voltar ao passo ${etapa - 1}`} />
       <div className="grid gap-4">
+        {p.varios && (
+          <div className="grid gap-1.5">
+            <span className="text-sm font-medium" id="lancar-para">Lançar para</span>
+            <SeletorPessoa comFamilia={false} rotulo="Lançar para" valor={titularId} aoMudar={setParaQuem} />
+          </div>
+        )}
         {/* resumo do que já foi escolhido (passos 2 e 3) */}
         {etapa > 1 && valor != null && (
           <p className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-base lg:gap-3 lg:px-4 lg:py-3 lg:text-xl" aria-live="polite">

@@ -436,3 +436,75 @@ test('opção "excedente acumula no ano": saldo passa para o mês seguinte', asy
   await page.goto(`./#/mes/${ANO}-07`)
   await expect(page.getByLabel('Resumo do mês').locator('div', { hasText: /^Reembolsável/ }).last()).toContainText('R$ 200,00')
 })
+
+test('casal na mesma conta (D-035): Diogo e Gleice em dois aparelhos, Família soma, nada duplica', async ({ page, browser }) => {
+  // aparelho 1: cadastra a Gleice e lança para cada um
+  const email = await novoLogado(page)
+  await page.goto('./#/mais/beneficiarios')
+  await page.getByRole('button', { name: /Adicionar titular/ }).click()
+  await page.getByRole('dialog').getByLabel('Nome').fill('Gleice')
+  await page.getByRole('button', { name: 'Cadastrar titular' }).click()
+  await page.getByRole('button', { name: 'Editar Amigo' }).click()
+  await page.getByRole('dialog').getByLabel('Nome').fill('Diogo')
+  await page.getByRole('button', { name: 'Salvar titular' }).click()
+  await expect(page.getByRole('list', { name: 'Titulares' })).toContainText('Diogo')
+
+  const lancarPara = async (p: Page, para: string, centavos: string) => {
+    await p.goto(`./#/lancar?comp=${ANO}-05`)
+    await p.getByRole('radiogroup', { name: 'Lançar para' }).getByRole('radio', { name: para }).click()
+    await p.getByLabel('Quanto você pagou?').fill(centavos)
+    await p.getByRole('button', { name: 'Continuar' }).click()
+    await p.getByRole('button', { name: 'Consultas', exact: true }).click()
+    await p.getByRole('button', { name: /^Salvar R\$/ }).click()
+    await expect(p.getByLabel('Resumo do mês')).toBeVisible()
+  }
+  await lancarPara(page, 'Diogo', '200000')
+  await lancarPara(page, 'Gleice', '50000')
+
+  const cli = admin()
+  const { data: us } = await cli.auth.admin.listUsers({ perPage: 200 })
+  const uid = us.users.find((u) => u.email === email)!.id
+  let idGleice = ''
+  await expect(async () => {
+    const ts = (await cli.from('titulares').select('id, nome, ordem').eq('user_id', uid).eq('deleted', false)).data ?? []
+    expect(ts).toHaveLength(2)
+    idGleice = ts.find((t) => t.nome === 'Gleice')!.id
+    expect(ts.find((t) => t.nome === 'Diogo')?.ordem).toBe(0)
+    const ds = (await cli.from('despesas').select('valor_pago, titular_id').eq('user_id', uid)).data ?? []
+    expect(ds).toHaveLength(2)
+    expect(ds.find((d) => Number(d.valor_pago) === 500)?.titular_id).toBe(idGleice)
+    expect(ds.find((d) => Number(d.valor_pago) === 2000)?.titular_id).not.toBe(idGleice)
+  }).toPass({ timeout: 30_000 })
+
+  // aparelho 2 (celular da Gleice), sem nada em cache
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR' })
+  const p2 = await ctx2.newPage()
+  await p2.goto(new URL('./#/entrar', page.url()).toString())
+  await p2.getByLabel('E-mail').fill(email)
+  await p2.getByLabel('Senha', { exact: true }).fill(SENHA)
+  await p2.getByRole('button', { name: 'Entrar' }).click()
+  await expect(p2.getByRole('heading', { name: 'Controle anual' })).toBeVisible()
+  await p2.goto(new URL(`./#/?ano=${ANO}`, page.url()).toString())
+  const mostrar = p2.getByRole('radiogroup', { name: 'Mostrar' })
+  await expect(mostrar.getByRole('radio')).toHaveText(['Diogo', 'Gleice', 'Família'], { timeout: 20_000 })
+  await mostrar.getByRole('radio', { name: 'Família' }).click()
+  await expect(p2.getByLabel('Total do ano')).toContainText('R$ 2.500,00')
+  await expect(p2.getByLabel('Total do ano')).toContainText('R$ 1.800,00') // 1.300 do Diogo + 500 da Gleice
+  await mostrar.getByRole('radio', { name: 'Gleice' }).click()
+  await expect(p2.getByLabel('Total do ano')).toContainText('R$ 500,00')
+
+  // a Gleice lança pelo celular dela; nada de titular duplicado na nuvem
+  await lancarPara(p2, 'Gleice', '10000')
+  await expect(async () => {
+    expect((await cli.from('despesas').select('id').eq('user_id', uid).eq('titular_id', idGleice)).data).toHaveLength(2)
+    expect((await cli.from('titulares').select('id').eq('user_id', uid).eq('deleted', false)).data).toHaveLength(2)
+    expect((await cli.from('configuracoes').select('id').eq('user_id', uid).eq('deleted', false)).data).toHaveLength(1)
+  }).toPass({ timeout: 30_000 })
+
+  // e o lançamento dela aparece no aparelho 1
+  await page.goto(`./#/mes/${ANO}-05`)
+  await page.getByRole('radiogroup', { name: 'Mostrar' }).getByRole('radio', { name: 'Família' }).click()
+  await page.reload()
+  await expect(page.getByRole('list', { name: 'Despesas do mês' }).getByRole('listitem')).toHaveCount(3, { timeout: 30_000 })
+  await ctx2.close()
+})

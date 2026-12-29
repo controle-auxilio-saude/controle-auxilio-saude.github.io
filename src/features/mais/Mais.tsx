@@ -9,7 +9,7 @@ import { Cabecalho } from '@/components/comum'
 import { NOME_APP } from '@/domain/avisos'
 
 const ITENS = [
-  { para: '/mais/beneficiarios', rotulo: 'Titular e dependentes', desc: 'Situação, matrícula, renúncia ao per capita e dependentes', icone: Users },
+  { para: '/mais/beneficiarios', rotulo: 'Titulares e dependentes', desc: 'Quem tem o auxílio (ex.: o casal), nomes, renúncia ao per capita e dependentes', icone: Users },
   { para: '/mais/importar', rotulo: 'Importar planilha ou Word', desc: 'Excel, CSV ou .docx, com classificação automática', icone: FileUp },
   { para: '/mais/exportar', rotulo: 'Exportações e relatório de IR', desc: 'Excel, PDF, Word, CSV e ZIP de comprovantes', icone: FileDown },
   { para: '/mais/glosas', rotulo: 'Glosas e recursos', desc: 'Despesas glosadas, fases e justificativa em PDF', icone: Gavel },

@@ -23,7 +23,7 @@ export async function pacoteComprovantes(
   despesas: Despesa[],
   anexos: Anexo[],
   deps: Dependente[],
-  titular: string,
+  titular: string | ((d: Despesa) => string),
   obter: (anexoId: string) => Promise<Blob | null>,
 ): Promise<{ blob: Blob; incluidos: number; faltando: number }> {
   const zip = new JSZip()
@@ -31,7 +31,7 @@ export async function pacoteComprovantes(
   let incluidos = 0
   let faltando = 0
   for (const d of despesas) {
-    const benef = d.beneficiario_id ? (deps.find((x) => x.id === d.beneficiario_id)?.nome ?? 'dependente') : titular
+    const benef = d.beneficiario_id ? (deps.find((x) => x.id === d.beneficiario_id)?.nome ?? 'dependente') : typeof titular === 'function' ? titular(d) : titular
     for (const a of anexos.filter((x) => x.despesa_id === d.id && !x.deleted)) {
       const arq = await obter(a.id)
       if (!arq) {

@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2, User, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Aviso, Cabecalho, Campo, Folha, Vazio } from '@/components/comum'
@@ -10,11 +10,12 @@ import { ANO_MINIMO_NASCIMENTO, erroCnpj, erroCpf, erroDataNascimento, formatarC
 import { SITUACOES_TITULAR, TIPOS_DEPENDENTE, validarDependente } from '@/domain/dependentes'
 import type { Dependente, Parentesco, SituacaoTitular, Titular, TipoDependente } from '@/domain/tipos'
 import { PARENTESCOS, ROTULO_PARENTESCO } from '@/domain/parentesco'
-import { excluir, restaurar, salvar, useDependentes, useTitular } from '@/data/repositorio'
+import { adicionarTitular, excluir, registrosDoTitular, restaurar, salvar, useConfig, useDependentes, usePerfil, useTitular } from '@/data/repositorio'
+import { usePessoas } from '@/data/pessoa'
 import { usuarioDoBanco } from '@/data/db'
 import { Select } from '../despesas/FormDespesa'
 
-export function FormTitular({ titular, aoSalvar }: { titular: Titular; aoSalvar?: () => void }) {
+export function FormTitular({ titular, aoSalvar, nomePadrao }: { titular: Titular; aoSalvar?: () => void; /** sugestão quando o nome está vazio (principal: nome do perfil) */ nomePadrao?: string }) {
   const [t, setT] = useState(titular)
   const errCpf = erroCpf(t.cpf)
   const cnpjs = t.cnpjs_vinculados.map((c) => c.trim()).filter(Boolean)
@@ -27,12 +28,13 @@ export function FormTitular({ titular, aoSalvar }: { titular: Titular; aoSalvar?
       onSubmit={async (e) => {
         e.preventDefault()
         if (errCpf || errCnpjs) return toast.error('Corrija o CPF/CNPJ antes de salvar.')
-        await salvar('titulares', { ...t, cpf: t.cpf ? formatarCpf(t.cpf) : null, cnpjs_vinculados: cnpjs.map(formatarCnpj) })
+        await salvar('titulares', { ...t, nome: t.nome?.trim() || null, cpf: t.cpf ? formatarCpf(t.cpf) : null, cnpjs_vinculados: cnpjs.map(formatarCnpj), _padrao: 0 } as Titular)
         toast.success('Dados do titular salvos.')
         aoSalvar?.()
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="Nome" ajuda="Aparece nos botões do Início, do Lançar e dos Relatórios.">{(id) => <Input id={id} maxLength={60} placeholder={nomePadrao} value={t.nome ?? ''} onChange={(e) => setT({ ...t, nome: e.target.value })} />}</Campo>
         <Campo rotulo="Situação" ajuda="IN 334/2026, art. 5º, I">
           {(id) => (
             <Select id={id} value={t.situacao} onChange={(e) => setT({ ...t, situacao: e.target.value as SituacaoTitular })}>
@@ -154,14 +156,108 @@ export function ListaDependentes() {
   )
 }
 
+function NomeFamilia() {
+  const config = useConfig()
+  const [nome, setNome] = useState(config?.preferencias?.nomeFamilia ?? '')
+  if (!config) return null
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        await salvar('configuracoes', { ...config, preferencias: { ...config.preferencias, nomeFamilia: nome.trim() || undefined } })
+        toast.success('Nome salvo.')
+      }}
+    >
+      <div className="min-w-0 flex-1 basis-56">
+        <Campo rotulo="Nome do total de todos" ajuda="Botão que soma os titulares no Início e nos Relatórios.">{(id) => <Input id={id} maxLength={30} placeholder="Família" value={nome} onChange={(e) => setNome(e.target.value)} />}</Campo>
+      </div>
+      <Button type="submit" variant="outline">Salvar nome</Button>
+    </form>
+  )
+}
+
+/** Titulares do auxílio nesta conta (D-035): o principal e quem mais tiver o próprio auxílio. */
+function ListaTitulares() {
+  const p = usePessoas()
+  const perfil = usePerfil()
+  const [editando, setEditando] = useState<Titular | null>(null)
+  const [novoNome, setNovoNome] = useState<string | null>(null)
+  return (
+    <div className="grid gap-3">
+      {p.varios && <ul className="grid gap-2" aria-label="Titulares">
+        {p.titulares.map((t, i) => (
+          <li key={t.id} className="flex items-center gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/5">
+            <User className="size-5 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{p.nome(t)}</p>
+              <p className="text-xs text-muted-foreground">{i === 0 ? 'Titular principal' : 'Titular'}{t.cpf ? ` · CPF ${t.cpf}` : ''}</p>
+            </div>
+            <Button variant="ghost" size="icon" aria-label={`Editar ${p.nome(t)}`} onClick={() => setEditando(t)}><Pencil /></Button>
+            {i > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Excluir ${p.nome(t)}`}
+                onClick={async () => {
+                  const n = await registrosDoTitular(t.id)
+                  if (n > 0) return toast.error(`${p.nome(t)} tem ${n} lançamento(s). Exclua ou passe esses lançamentos para outro titular antes.`)
+                  await excluir('titulares', t.id)
+                  toast(`${p.nome(t)} excluído(a)`, { action: { label: 'Desfazer', onClick: () => void restaurar('titulares', t.id) } })
+                }}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>}
+      <Button variant="outline" onClick={() => setNovoNome('')}><Plus aria-hidden /> Adicionar titular (ex.: cônjuge que também tem o auxílio)</Button>
+      {p.varios && <NomeFamilia />}
+
+      <Folha aberta={editando != null} aoFechar={() => setEditando(null)} titulo={editando ? `Titular: ${p.nome(editando)}` : 'Titular'}>
+        {editando && <FormTitular key={editando.id + (editando.updated_at ?? '')} titular={editando} nomePadrao={editando.id === p.titulares[0]?.id ? (perfil?.nome?.split(' ')[0] ?? '') : ''} aoSalvar={() => setEditando(null)} />}
+      </Folha>
+      <Folha aberta={novoNome != null} aoFechar={() => setNovoNome(null)} titulo="Novo titular" descricao="Quem também recebe o auxílio-saúde da PF. Cada titular tem despesas, recebimentos, teto mensal e verba extra próprios.">
+        <form
+          className="grid gap-4"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!novoNome?.trim()) return toast.error('Informe o nome.')
+            const t = await adicionarTitular(novoNome)
+            toast.success(`${t.nome} cadastrado(a). Escolha quem é quem no topo do Início, do Lançar e dos Relatórios.`)
+            setNovoNome(null)
+          }}
+        >
+          <Campo rotulo="Nome">{(id) => <Input id={id} maxLength={60} autoFocus value={novoNome ?? ''} onChange={(e) => setNovoNome(e.target.value)} placeholder="Ex.: Gleice" />}</Campo>
+          <Button type="submit" size="lg"><Users aria-hidden /> Cadastrar titular</Button>
+        </form>
+      </Folha>
+    </div>
+  )
+}
+
 export default function Beneficiarios() {
   const titular = useTitular()
+  const p = usePessoas()
   return (
     <>
-      <Cabecalho titulo="Titular e dependentes" voltar="/mais" />
+      <Cabecalho titulo={p.varios ? 'Titulares e dependentes' : 'Titular e dependentes'} voltar="/mais" />
       <section className="mb-6 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-        <h2 className="mb-3 font-semibold">Titular</h2>
-        {titular && <FormTitular key={titular.id + (titular.updated_at ?? '')} titular={titular} />}
+        <h2 className="mb-1 font-semibold">{p.varios ? 'Titulares do auxílio' : 'Titular'}</h2>
+        {p.varios ? (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">Cada titular tem despesas, recebimentos, teto mensal e verba extra próprios. Os dependentes abaixo valem para todos.</p>
+            <ListaTitulares />
+          </>
+        ) : (
+          <>
+            {titular && <FormTitular key={titular.id + (titular.updated_at ?? '')} titular={titular} />}
+            <div className="mt-4 border-t pt-4">
+              <ListaTitulares />
+            </div>
+          </>
+        )}
       </section>
       <section>
         <h2 className="mb-3 font-semibold">Dependentes</h2>

@@ -16,7 +16,7 @@ import { IconeCategoria } from './IconeCategoria'
 const LARGURA_ACOES = 144
 
 /** Despesa em cartão. Deslizar para a esquerda mostra Editar e Excluir (com "desfazer"). */
-export function ItemDespesa({ d, dependentes, selecionavel, selecionado, aoSelecionar }: { d: Despesa; dependentes: Dependente[]; selecionavel?: boolean; selecionado?: boolean; aoSelecionar?: (v: boolean) => void }) {
+export function ItemDespesa({ d, dependentes, selecionavel, selecionado, aoSelecionar, nomeTitular }: { d: Despesa; dependentes: Dependente[]; selecionavel?: boolean; selecionado?: boolean; aoSelecionar?: (v: boolean) => void; /** De quem é o auxílio (mostrado na visão Família). */ nomeTitular?: string }) {
   const navegar = useNavigate()
   const [dx, setDx] = useState(0)
   const inicio = useRef<{ x: number; y: number; dx: number } | null>(null)
@@ -81,6 +81,7 @@ export function ItemDespesa({ d, dependentes, selecionavel, selecionado, aoSelec
             {formatarData(d.data_despesa)} · {benef ?? 'Dependente'} · {getCategoria(d.categoria).nome}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1">
+            {nomeTitular && <Badge variant="outline" className="border-primary/50 text-[11px] text-primary">{nomeTitular}</Badge>}
             <Badge variant={d.glosa ? 'destructive' : d.status === 'liberado' ? 'default' : 'secondary'} className="text-[11px]">{rotuloStatus(d.status, d.glosa)}</Badge>
             {d.exterior && <Badge variant="outline" className="text-[11px]">Exterior</Badge>}
             {anexos.length > 0 && (

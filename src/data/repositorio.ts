@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DATA_INICIAL_PADRAO, LIMITE_PADRAO } from '@/domain/limites'
+import { ordenarTitulares } from '@/domain/titulares'
 import type { Configuracoes, Dependente, Despesa, Limite, LimiteAdicional, ModeloMapeamento, Perfil, Recebimento, Titular } from '@/domain/tipos'
 import { banco, usuarioDoBanco, type AnexoLocal, type TabelaSync } from './db'
 import { agendarSync } from './sync'
@@ -77,7 +78,10 @@ const ativos = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x
 export const useDespesas = (): Despesa[] | undefined => useLiveQuery(async () => ativos(await banco().despesas.toArray()), [])
 export const useDespesa = (id?: string) => useLiveQuery(async () => (id ? banco().despesas.get(id) : undefined), [id])
 export const useDependentes = (): Dependente[] => useLiveQuery(async () => ativos(await banco().dependentes.toArray()).sort((a, b) => a.nome.localeCompare(b.nome)), []) ?? []
-export const useTitular = (): Titular | null | undefined => useLiveQuery(async () => ativos(await banco().titulares.toArray())[0] ?? null, [])
+/** Titulares do auxílio nesta conta, o principal primeiro (D-035). undefined enquanto carrega. */
+export const useTitulares = (): Titular[] | undefined => useLiveQuery(async () => ordenarTitulares(await banco().titulares.toArray()), [])
+/** Titular principal (o de ordem 0). */
+export const useTitular = (): Titular | null | undefined => useLiveQuery(async () => ordenarTitulares(await banco().titulares.toArray())[0] ?? null, [])
 export const useLimites = (): Limite[] => useLiveQuery(async () => ativos(await banco().limites.toArray()).sort((a, b) => a.inicio_vigencia.localeCompare(b.inicio_vigencia)), []) ?? []
 export const useAdicionais = (): LimiteAdicional[] => useLiveQuery(async () => ativos(await banco().limites_adicionais.toArray()), []) ?? []
 export const useConfig = (): Configuracoes | null | undefined => useLiveQuery(async () => ativos(await banco().configuracoes.toArray())[0] ?? null, [])
@@ -105,7 +109,7 @@ export async function garantirPadroes(): Promise<void> {
     await salvar('limites', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, valor: LIMITE_PADRAO, inicio_vigencia: DATA_INICIAL_PADRAO, fonte: 'Padrão do app — resumo jornalístico (fonte secundária); conferir o ato do DG' } satisfies Limite & { _padrao?: number })
   }
   if ((await db.titulares.count()) === 0) {
-    await salvar('titulares', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [] } satisfies Titular & { _padrao?: number })
+    await salvar('titulares', { _padrao: 1, id: crypto.randomUUID(), user_id: uid, nome: null, ordem: 0, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [] } satisfies Titular & { _padrao?: number })
   }
 }
 
@@ -122,4 +126,20 @@ export async function resolverBeneficiario(valor: import('@/domain/parentesco').
   const { dependenteDoParentesco } = await import('@/domain/parentesco')
   const novo = await salvar('dependentes', dependenteDoParentesco(parentesco, usuarioDoBanco()))
   return novo.id
+}
+
+/** Cadastra mais um titular do auxílio nesta conta (ex.: o cônjuge que também é servidor). D-035 */
+export async function adicionarTitular(nome: string): Promise<Titular> {
+  const ts = ordenarTitulares(await banco().titulares.toArray())
+  const ordem = ts.reduce((m, t) => Math.max(m, t.ordem ?? 0), 0) + 1
+  return salvar('titulares', { id: crypto.randomUUID(), user_id: usuarioDoBanco(), nome: nome.trim() || null, ordem, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [], _padrao: 0 } satisfies Titular & { _padrao?: number })
+}
+
+/** Quantos registros (despesas e recebimentos) são deste titular — para não excluir quem tem lançamentos. */
+export async function registrosDoTitular(id: string): Promise<number> {
+  const ts = await banco().titulares.toArray()
+  const { titularDoRegistro } = await import('@/domain/titulares')
+  let n = 0
+  for (const t of ['despesas', 'recebimentos'] as const) n += (await banco().table(t).toArray()).filter((r) => !r.deleted && titularDoRegistro(r, ts) === id).length
+  return n
 }

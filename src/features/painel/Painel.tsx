@@ -12,6 +12,9 @@ import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE } from '@/domain/limites'
 import { filtraPorDespesa, filtrar, porBeneficiario, reembolsadoDosRecebidos, porCategoria, porMes, porStatus, textoDestaque, topPrestadores, totais, type Filtros } from '@/domain/painel'
 import { ORDEM_STATUS, STATUS } from '@/domain/status'
 import { useConfig, useDependentes, useDespesas, useLimites, usePerfil, useRecebimentos } from '@/data/repositorio'
+import { usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
+import { daSelecao } from '@/domain/titulares'
 import { Select } from '../despesas/FormDespesa'
 import { CORES } from '../despesas/IconeCategoria'
 
@@ -32,7 +35,10 @@ function Grafico({ titulo, children, altura = 'h-72', descricao }: { titulo: str
 }
 
 function PainelGraficos() {
-  const despesas = useDespesas()
+  const todas = useDespesas()
+  const pessoas = usePessoas()
+  // só as despesas da pessoa escolhida (ou de todos, na Família) — D-035
+  const despesas = useMemo(() => todas && daSelecao(todas, pessoas.sel, pessoas.titulares), [todas, pessoas.sel, pessoas.titulares])
   const dependentes = useDependentes()
   const limites = useLimites()
   const perfil = usePerfil()
@@ -41,7 +47,7 @@ function PainelGraficos() {
   const [f, setF] = useState<Filtros>({ ano: new Date().getFullYear() })
 
   const lista = useMemo(() => filtrar(despesas ?? [], f), [despesas, f])
-  const recebimentos = useRecebimentos()
+  const recebimentos = daSelecao(useRecebimentos(), pessoas.sel, pessoas.titulares)
   const reembolsadoRecebido = reembolsadoDosRecebidos(recebimentos, f)
   const t = totais(lista, reembolsadoRecebido)
   const cats = porCategoria(lista)
@@ -211,6 +217,7 @@ export default function Relatorios() {
   return (
     <>
       <Cabecalho titulo="Relatórios" aoLado={aba === 'ano' ? <SeletorAno ano={ano} anos={anos} aoMudar={(a) => ir('ano', a)} /> : undefined} />
+      <SeletorPessoa className="-mt-2 mb-4" />
       <div role="tablist" aria-label="Tipo de relatório" className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
         {abas.map(([id, rotulo]) => (
           <button

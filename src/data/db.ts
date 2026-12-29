@@ -40,6 +40,17 @@ export class BancoLocal extends Dexie {
       meta: 'chave',
     })
     this.version(2).stores({ recebimentos: 'id, data_recebimento, _dirty' })
+    // D-035: vários titulares. Linhas já enviadas à nuvem deixam de ser "padrão deste aparelho",
+    // senão a chegada de outro titular faria o aparelho descartar o titular principal.
+    this.version(3)
+      .stores({})
+      .upgrade(async (tx) => {
+        for (const t of ['titulares', 'configuracoes', 'limites']) {
+          await tx.table(t).toCollection().modify((r: { _padrao?: number; _dirty?: number }) => {
+            if (r._padrao && !r._dirty) r._padrao = 0
+          })
+        }
+      })
   }
 }
 

@@ -12,6 +12,10 @@ export interface Linha {
 export type SituacaoTitular = 'ativo' | 'inativo' | 'cedido' | 'pensionista'
 
 export interface Titular extends Linha {
+  /** Nome exibido (ex.: "Diogo"). Vazio: usa o nome do perfil no titular principal. D-035 */
+  nome?: string | null
+  /** 0 = titular principal (dono dos registros antigos, sem titular_id). D-035 */
+  ordem?: number
   matricula: string | null
   cpf: string | null
   situacao: SituacaoTitular
@@ -56,6 +60,8 @@ export interface ChecklistDespesa {
 }
 
 export interface Despesa extends Linha {
+  /** Titular do auxílio dono do registro; null = titular principal. D-035 */
+  titular_id?: string | null
   beneficiario_id: string | null
   data_despesa: string
   competencia: string
@@ -103,6 +109,8 @@ export interface Limite extends Linha {
 
 /** IN 334/2026, art. 10, §§ 4º a 7º */
 export interface LimiteAdicional extends Linha {
+  /** Titular do auxílio dono do registro; null = titular principal. D-035 */
+  titular_id?: string | null
   ano: number
   valor: number
   ato: string | null
@@ -113,7 +121,7 @@ export interface Configuracoes extends Linha {
   ano_base_ir: number | null
   irpf: Record<string, { dedutibilidade?: 'sim' | 'nao' | 'verificar'; codigo?: string; observacao?: string }>
   /** A chave da API da Anthropic NÃO fica aqui: só no aparelho (src/data/chaveIa.ts). */
-  preferencias: { tema?: 'sistema' | 'claro' | 'escuro'; inatividadeMin?: number; iaAtiva?: boolean; modeloIa?: string; excedenteAcumulaNoAno?: boolean }
+  preferencias: { tema?: 'sistema' | 'claro' | 'escuro'; inatividadeMin?: number; iaAtiva?: boolean; modeloIa?: string; excedenteAcumulaNoAno?: boolean; /** Nome da visão que soma os titulares (padrão "Família"). D-035 */ nomeFamilia?: string }
 }
 
 export interface ModeloMapeamento extends Linha {
@@ -134,6 +142,8 @@ export interface Perfil {
 export type FormaRecebimento = 'contracheque' | 'ted' | 'ordem_bancaria' | 'outro'
 
 export interface Recebimento extends Linha {
+  /** Titular do auxílio dono do registro; null = titular principal. D-035 */
+  titular_id?: string | null
   data_recebimento: string
   valor: number
   forma: FormaRecebimento

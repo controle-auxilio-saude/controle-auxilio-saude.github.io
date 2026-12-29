@@ -16,6 +16,8 @@ import type { ValorBeneficiario } from '@/domain/parentesco'
 import { SelectBeneficiario } from './SeletorBeneficiario'
 import { usuarioDoBanco } from '@/data/db'
 import { Select } from './FormDespesa'
+import { usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
 
 interface Linha { data: string; valor: number | null; doc: string }
 
@@ -34,17 +36,26 @@ export default function Lote() {
   const [benef, setBenef] = useState<ValorBeneficiario>('titular')
   const [linhas, setLinhas] = useState<Linha[]>([{ data: `${comp}-01`, valor: null, doc: '' }])
   const [chave, setChave] = useState(0)
+  const p = usePessoas()
+  const [paraQuem, setParaQuem] = useState<string | null>(null)
+  const titularId = paraQuem ?? p.titularParaLancar
 
   const montar = (beneficiarioId: string | null = null) => {
     const lote = crypto.randomUUID()
     const uid = usuarioDoBanco()
-    return linhas.filter((l) => l.valor).map((l) => novaDespesa({ user_id: uid, data_despesa: l.data, competencia: comp, valor_pago: l.valor!, numero_documento: l.doc || null, categoria, subcategoria, prestador_nome: prestador || null, prestador_doc: doc || null, beneficiario_id: beneficiarioId, lote_id: lote }))
+    return linhas.filter((l) => l.valor).map((l) => novaDespesa({ user_id: uid, data_despesa: l.data, competencia: comp, valor_pago: l.valor!, numero_documento: l.doc || null, categoria, subcategoria, prestador_nome: prestador || null, prestador_doc: doc || null, beneficiario_id: beneficiarioId, titular_id: titularId, lote_id: lote }))
   }
 
   return (
     <>
       <Cabecalho titulo="Lançamento em lote" subtitulo={`${nomeCompetencia(comp)} · várias notas do mesmo prestador`} voltar={`/mes/${comp}`} />
       <div className="grid gap-4">
+        {p.varios && (
+          <div className="grid gap-1.5">
+            <span className="text-sm font-medium">Lançar para</span>
+            <SeletorPessoa comFamilia={false} rotulo="Lançar para" valor={titularId} aoMudar={setParaQuem} />
+          </div>
+        )}
         <div className="grid gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/5 sm:grid-cols-2">
           <Campo rotulo="Categoria">{(id) => <Select id={id} value={categoria} onChange={(e) => { const c = e.target.value as CategoriaId; setCategoria(c); setSub(subcategoriasDa(c)[0].id) }}>{CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>}</Campo>
           <Campo rotulo="Tipo (linha da Matriz)">{(id) => <Select id={id} value={subcategoria} onChange={(e) => setSub(e.target.value)}>{subcategoriasDa(categoria).map((s) => <option key={s.id} value={s.id}>{s.despesa}</option>)}</Select>}</Campo>

@@ -5,7 +5,8 @@ import { toast } from 'sonner'
 import { Carregando, Valor } from '@/components/comum'
 import { Button } from '@/components/ui/button'
 import { MESES } from '@/domain/datas'
-import { resumoAno } from '@/domain/limites'
+import { resumoDaSelecao } from '@/domain/titulares'
+import { usePessoas } from '@/data/pessoa'
 import { useAdicionais, useConfig, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
 import { exportar, type Formato } from '@/lib/export/relatorio'
 
@@ -18,13 +19,14 @@ export function RelatorioAno({ ano }: { ano: number }) {
   const recebimentos = useRecebimentos()
   const adicionais = useAdicionais()
   const acumularNoAno = Boolean(useConfig()?.preferencias?.excedenteAcumulaNoAno)
-  const resumo = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos])
-  const anterior = useMemo(() => resumoAno(despesas ?? [], limites, adicionais, ano - 1, { acumularNoAno, recebimentos }), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos])
+  const p = usePessoas()
+  const resumo = useMemo(() => resumoDaSelecao(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }, p.titulares, p.sel), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos, p.titulares, p.sel])
+  const anterior = useMemo(() => resumoDaSelecao(despesas ?? [], limites, adicionais, ano - 1, { acumularNoAno, recebimentos }, p.titulares, p.sel), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos, p.titulares, p.sel])
   if (!despesas) return <Carregando linhas={3} />
 
   async function baixar(f: Formato) {
     const { relatorioAnual } = await import('@/lib/export/relatorios')
-    await exportar(relatorioAnual(resumo), f)
+    await exportar(relatorioAnual(resumo, p.varios ? p.nomeDaSelecao : undefined), f)
     toast.success('Arquivo gerado.')
   }
 

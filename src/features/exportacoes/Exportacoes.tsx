@@ -12,6 +12,10 @@ import { useConfig, useDependentes, useDespesas, usePerfil, useRecebimentos, use
 import { obterArquivo } from '@/data/sync'
 import { baixar, exportar, type Formato } from '@/lib/export/relatorio'
 import { Select } from '../despesas/FormDespesa'
+import { usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
+import { daSelecao, doTitular, FAMILIA, ordenarTitulares } from '@/domain/titulares'
+import type { Despesa } from '@/domain/tipos'
 
 const FORMATOS: Array<[Formato, string]> = [['xlsx', 'Excel'], ['pdf', 'PDF'], ['docx', 'Word'], ['csv', 'CSV']]
 
@@ -26,10 +30,25 @@ export default function Exportacoes() {
   const [anoIR, setAnoIR] = useState<number | null>(null)
   const [gerando, setGerando] = useState(false)
   const ano = anoIR ?? config?.ano_base_ir ?? new Date().getFullYear()
-  const nomeTitular = perfil?.nome || 'Titular'
+  const p = usePessoas()
+  // nome completo para os arquivos: o do titular; no principal sem nome, o do perfil
+  const nomeCompleto = (id: string | null | undefined) => {
+    const t = p.titulares.find((x) => x.id === id) ?? ordenarTitulares(p.titulares)[0]
+    return t?.nome?.trim() || (t && t.id !== p.titulares[0]?.id ? p.nome(t) : perfil?.nome || 'Titular')
+  }
+  const nomeTitular = p.varios ? (p.sel === FAMILIA ? (d: Despesa) => nomeCompleto(d.titular_id) : nomeCompleto(p.sel)) : perfil?.nome || 'Titular'
+  const despesasP = useMemo(() => daSelecao(despesas ?? [], p.sel, p.titulares), [despesas, p.sel, p.titulares])
+  const recebimentosP = useMemo(() => daSelecao(recebimentos, p.sel, p.titulares), [recebimentos, p.sel, p.titulares])
 
-  const lista = useMemo(() => filtrar(despesas ?? [], f), [despesas, f])
-  const ir = useMemo(() => relatorioIR(despesas ?? [], ano, { nome: nomeTitular, cpf: titular?.cpf ?? null }, dependentes, config, recebimentos), [despesas, ano, nomeTitular, titular, dependentes, config, recebimentos])
+  // relatório de IR é sempre de um titular (o reembolso é declarado por quem recebe)
+  const [titularIR, setTitularIR] = useState<string | null>(null)
+  const idIR = titularIR ?? p.titularParaLancar
+  const tIR = p.titulares.find((t) => t.id === idIR) ?? titular
+  const lista = useMemo(() => filtrar(despesasP, f), [despesasP, f])
+  const ir = useMemo(
+    () => relatorioIR(doTitular(despesas ?? [], idIR, p.titulares), ano, { nome: nomeCompleto(idIR), cpf: tIR?.cpf ?? null }, dependentes, config, doTitular(recebimentos, idIR, p.titulares)),
+    [despesas, ano, idIR, tIR, dependentes, config, recebimentos, p.titulares], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const anos = [...new Set([new Date().getFullYear(), ...(despesas ?? []).map((d) => anoDe(d.competencia))])].sort()
   if (!despesas) return <Carregando />
 
@@ -37,7 +56,7 @@ export default function Exportacoes() {
 
   async function geral(fmt: Formato) {
     const { relatorioGeral } = await import('@/lib/export/relatorios')
-    await exportar(relatorioGeral(lista, descricao, dependentes, nomeTitular, reembolsadoDosRecebidos(recebimentos, f)), fmt)
+    await exportar(relatorioGeral(lista, p.varios ? [`Pessoa: ${p.nomeDaSelecao}`, ...descricao] : descricao, dependentes, nomeTitular, reembolsadoDosRecebidos(recebimentosP, f)), fmt)
   }
   async function exportarIR(fmt: Formato) {
     const { relatorioIRArquivo } = await import('@/lib/export/relatorios')
@@ -57,6 +76,7 @@ export default function Exportacoes() {
   return (
     <>
       <Cabecalho titulo="Exportações" voltar="/mais" />
+      <SeletorPessoa className="-mt-2 mb-4" />
 
       <section className="mb-6 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
         <h2 className="mb-3 font-semibold">Relatório geral</h2>
@@ -79,7 +99,7 @@ export default function Exportacoes() {
             {dependentes.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
           </Select>
         </div>
-        <p className="mb-3 text-sm">{lista.length} despesas · gasto <Valor v={totais(lista).gasto} className="font-semibold" /> · reembolsado <Valor v={totais(lista, reembolsadoDosRecebidos(recebimentos, f)).reembolsado} /></p>
+        <p className="mb-3 text-sm">{lista.length} despesas · gasto <Valor v={totais(lista).gasto} className="font-semibold" /> · reembolsado <Valor v={totais(lista, reembolsadoDosRecebidos(recebimentosP, f)).reembolsado} /></p>
         <div className="flex flex-wrap gap-2">
           {FORMATOS.map(([fmt, r]) => <Button key={fmt} variant="outline" disabled={!lista.length} onClick={() => void geral(fmt)}><Download aria-hidden /> {r}</Button>)}
           <Button variant="outline" disabled={!lista.length || gerando} onClick={() => void zip()}><FileArchive aria-hidden /> {gerando ? 'Gerando…' : 'Pacote de comprovantes (ZIP)'}</Button>
@@ -90,6 +110,12 @@ export default function Exportacoes() {
       <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
         <h2 className="mb-1 font-semibold">Relatório para a Declaração de IR</h2>
         <p className="mb-3 text-sm text-muted-foreground">Por beneficiário e por prestador: valor pago, reembolsado pelo auxílio e líquido (pago − reembolsado).</p>
+        {p.varios && (
+          <div className="mb-3 grid gap-1.5">
+            <span className="text-sm font-medium">Titular da declaração</span>
+            <SeletorPessoa comFamilia={false} rotulo="Titular da declaração" valor={idIR} aoMudar={setTitularIR} />
+          </div>
+        )}
         <label className="mb-3 flex items-center gap-2 text-sm">Ano-base
           <Select className="w-32" value={ano} onChange={(e) => setAnoIR(Number(e.target.value))}>{anos.map((a) => <option key={a} value={a}>{a}</option>)}</Select>
         </label>

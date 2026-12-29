@@ -13,6 +13,8 @@ import { salvar, salvarVarios, useDependentes, useDespesas, useModelos } from '@
 import { usuarioDoBanco } from '@/data/db'
 import { baixar } from '@/lib/export/relatorio'
 import { gerarModelo, lerArquivo } from '@/lib/import/arquivos'
+import { usePessoas } from '@/data/pessoa'
+import { SeletorPessoa } from '@/components/SeletorPessoa'
 import { CAMPOS, detectarMapeamento, montarDespesas, type Campo, type LinhaImportada, type Mapeamento, type Tabela } from '@/lib/import/importar'
 import { Select } from '../despesas/FormDespesa'
 
@@ -26,6 +28,9 @@ export default function Importacao() {
   const [linhas, setLinhas] = useState<LinhaImportada[]>([])
   const [ignorar, setIgnorar] = useState<Set<number>>(new Set())
   const [nomeModelo, setNomeModelo] = useState('')
+  const pessoas = usePessoas()
+  const [paraQuem, setParaQuem] = useState<string | null>(null)
+  const titularId = paraQuem ?? pessoas.titularParaLancar
   const dependentes = useDependentes()
   const existentes = useDespesas()
   const modelos = useModelos()
@@ -67,14 +72,20 @@ export default function Importacao() {
   const validas = useMemo(() => linhas.filter((l, i) => !ignorar.has(i) && !l.erros.some((e) => e.startsWith('Data') || e.startsWith('Valor'))), [linhas, ignorar])
 
   async function salvarTudo() {
-    await salvarVarios('despesas', validas.map((l) => l.despesa))
-    toast.success(`${validas.length} despesas importadas.`)
+    await salvarVarios('despesas', validas.map((l) => ({ ...l.despesa, titular_id: titularId })))
+    toast.success(`${validas.length} despesas importadas${pessoas.varios ? ` para ${pessoas.nomePorId(titularId)}` : ''}.`)
     navegar('/')
   }
 
   return (
     <>
       <Cabecalho titulo="Importar despesas" subtitulo="Excel (.xlsx, .xls), CSV ou Word (.docx)" voltar="/mais" />
+      {pessoas.varios && (
+        <div className="mb-4 grid gap-1.5">
+          <span className="text-sm font-medium">Importar para</span>
+          <SeletorPessoa comFamilia={false} rotulo="Importar para" valor={titularId} aoMudar={setParaQuem} />
+        </div>
+      )}
       <ol className="mb-4 flex gap-1 text-xs" aria-label="Passos">
         {PASSOS.map((p, i) => (
           <li key={p} aria-current={i === passo ? 'step' : undefined} className={`flex-1 rounded-full px-2 py-1 text-center ${i === passo ? 'bg-primary text-primary-foreground' : i < passo ? 'bg-primary/20' : 'bg-muted'}`}>{i + 1}. {p}</li>

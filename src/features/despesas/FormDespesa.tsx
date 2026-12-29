@@ -20,6 +20,8 @@ import { resolverBeneficiario, useConfig, useDependentes, useDespesas, useTitula
 import { valorDoBeneficiario, type ValorBeneficiario } from '@/domain/parentesco'
 import { SelectBeneficiario } from './SeletorBeneficiario'
 import { cn } from '@/lib/utils'
+import { usePessoas } from '@/data/pessoa'
+import { titularDoRegistro } from '@/domain/titulares'
 import { AnexosPendentes, AnexosSalvos } from './Anexos'
 
 export const Select = ({ className, ...p }: React.ComponentProps<'select'>) => (
@@ -48,7 +50,11 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
   const [salvando, setSalvando] = useState(false)
   const [benef, setBenef] = useState<ValorBeneficiario>(valorDoBeneficiario(inicial.beneficiario_id))
   const dependentes = useDependentes()
-  const titular = useTitular()
+  const principalTitular = useTitular()
+  const pessoas = usePessoas()
+  const idTitular = titularDoRegistro(d, pessoas.titulares)
+  // validações (CPF do titular, CNPJs vinculados) usam o titular dono desta despesa
+  const titular = pessoas.titulares.find((t) => t.id === idTitular) ?? principalTitular
   const config = useConfig()
   const existentes = useDespesas()
   const up = (p: Partial<Despesa>) => setD((x) => ({ ...x, ...p }))
@@ -79,6 +85,15 @@ export function FormDespesa({ inicial, salva, aoSalvar, aoAnexar }: { inicial: D
           <Campo rotulo="Valor pago">{(id) => <CampoMoeda key={d.exterior ? `ext-${d.valor_pago}` : 'brl'} id={id} valor={d.valor_pago || null} aoMudar={(v) => up({ valor_pago: v ?? 0 })} />}</Campo>
           <Campo rotulo="Data da despesa">{(id) => <Input id={id} type="date" value={d.data_despesa} onChange={(e) => up({ data_despesa: e.target.value, competencia: competenciaDe(e.target.value || d.data_despesa) })} required />}</Campo>
           <Campo rotulo="Competência (mês do pagamento)" ajuda="Parcelas: cada uma entra no mês em que foi paga (FAQ, pagamento parcelado).">{(id) => <Input id={id} type="month" value={d.competencia} onChange={(e) => up({ competencia: e.target.value })} />}</Campo>
+          {pessoas.varios && (
+            <Campo rotulo="Titular do auxílio" ajuda="Em nome de quem o reembolso é pedido.">
+              {(id) => (
+                <Select id={id} value={idTitular ?? ''} onChange={(e) => up({ titular_id: e.target.value })}>
+                  {pessoas.titulares.map((t) => <option key={t.id} value={t.id}>{pessoas.nome(t)}</option>)}
+                </Select>
+              )}
+            </Campo>
+          )}
           <Campo rotulo="De quem é?">
             {(id) => <SelectBeneficiario id={id} valor={benef} aoMudar={(v) => { setBenef(v); up({ beneficiario_id: v.startsWith('dep:') ? v.slice(4) : null }) }} />}
           </Campo>

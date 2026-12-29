@@ -1,3 +1,5 @@
+import { ordenarTitulares } from '@/domain/titulares'
+import type { Titular } from '@/domain/tipos'
 import { banco, TABELAS_SYNC, usuarioDoBanco } from './db'
 import { agendarSync } from './sync'
 
@@ -22,14 +24,28 @@ export async function restaurarBackup(arquivo: File): Promise<ResultadoRestaurac
   const uid = usuarioDoBanco()
   const marca = Date.now()
   let linhas = 0
+  const trocaTitular = new Map<string, string>()
   await db.transaction('rw', TABELAS_SYNC.map((t) => db.table(t)), async () => {
     for (const t of TABELAS_SYNC) {
       const lista = json.dados?.[t] ?? []
-      // titular e configurações são únicos por usuário: substitui o atual
-      if ((t === 'titulares' || t === 'configuracoes') && lista.length) {
+      // configurações são únicas por usuário: substitui a atual
+      if (t === 'configuracoes' && lista.length) {
         const atuais = await db.table(t).toArray()
         lista[0] = { ...lista[0], id: atuais[0]?.id ?? lista[0].id }
         lista.splice(1)
+      }
+      // titulares (D-035): o principal do backup vira o principal atual; os demais entram como estão
+      if (t === 'titulares' && lista.length) {
+        const doBackup = ordenarTitulares(lista as unknown as Titular[])
+        const atual = ordenarTitulares(await db.titulares.toArray())[0]
+        if (atual && doBackup[0] && doBackup[0].id !== atual.id) {
+          trocaTitular.set(doBackup[0].id, atual.id)
+          const i = lista.findIndex((l) => l.id === doBackup[0].id)
+          lista[i] = { ...lista[i], id: atual.id, ordem: 0 }
+        }
+      }
+      if (t !== 'titulares' && trocaTitular.size) {
+        for (const l of lista) if (typeof l.titular_id === 'string' && trocaTitular.has(l.titular_id)) l.titular_id = trocaTitular.get(l.titular_id)
       }
       const anexosSemArquivo = t === 'anexos' ? lista.filter((a) => String(a.storage_path ?? '').startsWith(`${uid}/`)) : lista
       for (const l of anexosSemArquivo) {

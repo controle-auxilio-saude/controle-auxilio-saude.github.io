@@ -12,11 +12,13 @@ const SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as
 const emitido = () => `Emitido em ${new Date().toLocaleString('pt-BR')}`
 
 /** Tabela anual mês a mês (tela Início). */
-export function relatorioAnual(r: ResumoAno): Relatorio {
+export function relatorioAnual(r: ResumoAno, quem?: string): Relatorio {
+  const sufixo = quem ? ` — ${quem}` : ''
+  const arquivoQuem = quem ? `-${quem.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').toLowerCase()}` : ''
   return {
-    titulo: `Controle anual ${r.ano}`,
+    titulo: `Controle anual ${r.ano}${sufixo}`,
     subtitulo: [emitido()],
-    arquivo: `controle-anual-${r.ano}`,
+    arquivo: `controle-anual-${r.ano}${arquivoQuem}`,
     secoes: [
       {
         titulo: `Meses de ${r.ano}`,
@@ -31,10 +33,12 @@ export function relatorioAnual(r: ResumoAno): Relatorio {
   }
 }
 
-const nomeBenef = (d: Despesa, deps: Dependente[], titular: string) => (d.beneficiario_id ? (deps.find((x) => x.id === d.beneficiario_id)?.nome ?? 'Dependente') : titular)
+/** Nome do titular: um texto fixo, ou uma função por despesa (visão Família, com vários titulares). */
+export type NomeTitular = string | ((d: Despesa) => string)
+const nomeBenef = (d: Despesa, deps: Dependente[], titular: NomeTitular) => (d.beneficiario_id ? (deps.find((x) => x.id === d.beneficiario_id)?.nome ?? 'Dependente') : typeof titular === 'function' ? titular(d) : titular)
 
 /** Relatório geral do período/filtros (Exportações). Os totais são os mesmos do painel. */
-export function relatorioGeral(ds: Despesa[], descricaoFiltros: string[], deps: Dependente[], titular: string, reembolsadoRecebido: number | null = null): Relatorio {
+export function relatorioGeral(ds: Despesa[], descricaoFiltros: string[], deps: Dependente[], titular: NomeTitular, reembolsadoRecebido: number | null = null): Relatorio {
   const t = totais(ds, reembolsadoRecebido)
   const ordenadas = [...ds].sort((a, b) => a.data_despesa.localeCompare(b.data_despesa))
   return {

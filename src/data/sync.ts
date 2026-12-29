@@ -97,6 +97,10 @@ async function descartarPadraoEquivalente(tabela: import('dexie').Table, t: Tabe
   if ((UNICAS_POR_USUARIO as readonly string[]).includes(t)) {
     const locais = await tabela.filter((l) => l._padrao === 1 && l.id !== srv.id).toArray()
     for (const l of locais) await tabela.delete(l.id)
+  } else if (t === 'titulares') {
+    // só o padrão que nunca foi enviado (ainda pendente); o já enviado é um titular de verdade
+    const locais = await tabela.filter((l) => l._padrao === 1 && Boolean(l._dirty) && l.id !== srv.id).toArray()
+    for (const l of locais) await descartarTitularPadrao(l.id)
   } else if (t === 'limites') {
     const locais = await tabela.filter((l) => l._padrao === 1 && l.id !== srv.id && l.inicio_vigencia === srv.inicio_vigencia && Number(l.valor) === Number(srv.valor)).toArray()
     for (const l of locais) await tabela.delete(l.id)
@@ -104,7 +108,21 @@ async function descartarPadraoEquivalente(tabela: import('dexie').Table, t: Tabe
 }
 
 /** Tabelas com um único registro por usuário (restrição unique em user_id no banco). */
-const UNICAS_POR_USUARIO = ['titulares', 'configuracoes'] as const
+const UNICAS_POR_USUARIO = ['configuracoes'] as const
+
+/**
+ * Um titular "padrão" criado por este aparelho antes de conhecer a nuvem é descartado quando a nuvem
+ * já tem titular. Os registros que apontavam para ele passam ao titular principal (titular_id null). D-035
+ */
+async function descartarTitularPadrao(id: string) {
+  const db = banco()
+  for (const t of ['despesas', 'recebimentos', 'limites_adicionais'] as const) {
+    const tabela = db.table(t)
+    const ligados = await tabela.filter((r) => r.titular_id === id).toArray()
+    for (const r of ligados) await tabela.put({ ...r, titular_id: null, _dirty: r._dirty || Date.now() })
+  }
+  await db.titulares.delete(id)
+}
 
 async function enviar() {
   const db = banco()
@@ -144,6 +162,20 @@ async function enviarTabela(t: TabelaSync, uid: string) {
       }
     }
 
+    // Titular padrão criado offline num aparelho novo: se a nuvem já tem titular, não envia o padrão.
+    if (t === 'titulares') {
+      const padroes = sujas.filter((l) => l._padrao === 1)
+      if (padroes.length) {
+        const { data: existentes, error } = await comPrazo(supabase.from('titulares').select('id').eq('user_id', uid).eq('deleted', false).limit(1))
+        if (error) throw new Error('push titulares')
+        if (existentes?.length) {
+          for (const l of padroes) await descartarTitularPadrao(l.id)
+          sujas = sujas.filter((x) => x._padrao !== 1)
+          if (sujas.length === 0) return
+        }
+      }
+    }
+
     // Aparelho novo pode ter criado o padrão antes de baixar o da nuvem: adota o da nuvem.
     if ((UNICAS_POR_USUARIO as readonly string[]).includes(t)) {
       const { data: noServidor } = await comPrazo(supabase.from(t).select('*').eq('user_id', uid).maybeSingle())
@@ -180,7 +212,7 @@ async function enviarTabela(t: TabelaSync, uid: string) {
         const enviada = sujas.find((s) => s.id === srv.id)
         // só limpa se não houve nova alteração local durante o envio
         if (local && enviada && local._dirty === enviada._dirty) {
-          await tabela.put({ ...semSegredos(t, local), ...doServidor(srv, t), _dirty: 0, _upload: 0 })
+          await tabela.put({ ...semSegredos(t, local), ...doServidor(srv, t), _dirty: 0, _upload: 0, _padrao: 0 })
         }
       }
     })
