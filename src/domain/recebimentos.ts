@@ -52,3 +52,8 @@ export function recebidoNoPeriodo(recebimentos: Recebimento[], ano?: number, mes
   })
   return { total: somar(doPeriodo.map((r) => r.valor)), quantidade: doPeriodo.length }
 }
+
+/** Falta receber: o que foi lançado menos o que já foi recebido; nunca negativo. D-036 */
+export function faltaReceber(totalLancado: number, totalRecebido: number): number {
+  return Math.max(0, subtrair(totalLancado, totalRecebido))
+}

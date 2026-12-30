@@ -9,9 +9,10 @@ import { anoDe, competencia, MESES } from '@/domain/datas'
 import { AVISO_ACUMULA_NO_ANO, AVISO_EXCEDENTE, type ResumoMes } from '@/domain/limites'
 import { daSelecao, FAMILIA, resumoDaSelecao, verbaDoTitular } from '@/domain/titulares'
 import { usePessoas } from '@/data/pessoa'
+import { InfoDica } from '@/components/InfoDica'
 import { SeletorPessoa } from '@/components/SeletorPessoa'
 import { useAdicionais, useConfig, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
-import { resumoRecebimentos } from '@/domain/recebimentos'
+import { resumoRecebimentos, faltaReceber } from '@/domain/recebimentos'
 import { FolhaLimiteExtra } from '../config/LimiteExtra'
 
 const COR_SITUACAO = { aberto: 'secondary', solicitado: 'outline', pago: 'default' } as const
@@ -54,9 +55,20 @@ export function Inicio() {
 
   const p = usePessoas()
   const resumo = useMemo(() => resumoDaSelecao(despesas ?? [], limites, adicionais, ano, { acumularNoAno, recebimentos }, p.titulares, p.sel), [despesas, limites, adicionais, ano, acumularNoAno, recebimentos, p.titulares, p.sel])
+  const recebido = resumoRecebimentos(daSelecao(recebimentos, p.sel, p.titulares), daSelecao(despesas ?? [], p.sel, p.titulares), ano).total
   // verba extra: um item por titular na Família; senão, só o da pessoa escolhida
   const alvosVerba = p.varios && p.sel === FAMILIA ? p.titulares : [p.titulares.find((t) => t.id === p.sel) ?? p.titulares[0]].filter(Boolean)
   const [editandoExtra, setEditandoExtra] = useState<string | null | false>(false)
+
+  const cartoes = [
+    { rotulo: 'Gasto no ano', valor: resumo.totalGasto, dica: `Soma do valor pago em todas as despesas lançadas em ${ano}.` },
+    { rotulo: 'Reembolsável', valor: resumo.reembolsavel, dica: 'Quanto dos gastos cabe no limite. Em cada mês, conta o que foi gasto até o limite mensal, mais a verba extra da PF, se você informou.' },
+    resumo.acumulaNoAno
+      ? { rotulo: 'Saldo a reembolsar', valor: resumo.excedente, dica: 'O que passou do limite mensal e ainda não coube nos meses seguintes. Esse saldo zera em 31/12.' }
+      : { rotulo: 'Excedente', valor: resumo.excedente, dica: 'O que passou do limite mensal. Não passa para os meses seguintes.' },
+    { rotulo: 'Recebido', valor: recebido, dica: `Soma do que você registrou na tela Recebidos com data em ${ano}.` },
+    { rotulo: 'Falta receber', valor: faltaReceber(resumo.totalGasto, recebido), dica: 'O que você lançou menos o que já recebeu (Gasto no ano − Recebido). Inclui gastos acima do limite, que a PF pode não reembolsar.' },
+  ]
 
   if (!despesas) return <Carregando linhas={6} />
 
@@ -65,17 +77,15 @@ export function Inicio() {
       <Cabecalho titulo="Controle anual" aoLado={<SeletorAno ano={ano} anos={anos} aoMudar={setAno} />} />
       <SeletorPessoa className="-mt-2 mb-4" />
 
-      {/* 4 cartões: 2×2 no celular, 4 numa linha no computador */}
-      <section aria-label="Total do ano" className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {[
-          ['Gasto no ano', resumo.totalGasto],
-          ['Reembolsável', resumo.reembolsavel],
-          [resumo.acumulaNoAno ? 'Saldo a reembolsar' : 'Excedente', resumo.excedente],
-          ['Recebido', resumoRecebimentos(daSelecao(recebimentos, p.sel, p.titulares), daSelecao(despesas ?? [], p.sel, p.titulares), ano).total],
-        ].map(([r, v]) => (
-          <div key={r as string} className="rounded-xl bg-card p-3 ring-1 ring-foreground/5">
-            <p className="text-xs text-muted-foreground">{r}</p>
-            <Valor v={v as number} className="text-lg font-semibold" />
+      {/* 5 cartões: 2 por linha no celular (o último ocupa a linha), 5 numa linha no computador */}
+      <section aria-label="Total do ano" className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
+        {cartoes.map(({ rotulo, valor, dica }) => (
+          <div key={rotulo} className="rounded-xl bg-card p-3 ring-1 ring-foreground/5 last:col-span-2 lg:last:col-span-1">
+            <div className="flex items-center justify-between gap-1">
+              <p className="text-xs text-muted-foreground">{rotulo}</p>
+              <InfoDica sobre={rotulo} texto={dica} />
+            </div>
+            <Valor v={valor} className="text-lg font-semibold" />
           </div>
         ))}
       </section>

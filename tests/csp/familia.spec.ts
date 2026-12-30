@@ -18,6 +18,7 @@ async function lancar(page: Page, para: string, centavos: string, comp: string) 
   await page.getByRole('button', { name: 'Consultas', exact: true }).click()
   await page.getByRole('button', { name: /^Salvar R\$/ }).click()
   await expect(page).toHaveURL(new RegExp(`#/mes/${comp}`))
+  await expect(page.getByLabel('Resumo do mês')).toBeVisible() // a tela do mês já carregou
 }
 
 const cartao = (page: Page, rotulo: string) => page.getByRole('region', { name: 'Total do ano' }).locator('div', { hasText: rotulo }).first()
@@ -97,6 +98,18 @@ test('casal: cadastrar a Gleice, lançar para cada um e ver Diogo, Gleice e Fam�
   await expect(page.getByRole('list', { name: 'Recebimentos' })).toHaveCount(0)
   await mostrarReceb.getByRole('radio', { name: 'Gleice' }).click()
   await expect(page.getByRole('list', { name: 'Recebimentos' }).getByRole('listitem')).toHaveCount(1)
+
+  // "Falta receber" = lançado − recebido, para cada pessoa e para a Família (D-036)
+  await page.goto('./#/recebimentos')
+  await page.getByRole('button', { name: /^Editar recebimento/ }).click()
+  await page.getByRole('dialog').getByLabel('Valor recebido').fill('32000')
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar recebimento' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goto(`./#/?ano=${new Date().getFullYear()}`)
+  for (const [pessoa, saldo] of [['Gleice', '180,00'], ['Diogo', '2.000,00'], ['Família', '2.180,00']]) {
+    await page.getByRole('radiogroup', { name: 'Mostrar' }).getByRole('radio', { name: pessoa }).click()
+    await expect(cartao(page, 'Falta receber')).toContainText(saldo)
+  }
 
   // nome do total editável
   await page.goto('./#/mais/beneficiarios')

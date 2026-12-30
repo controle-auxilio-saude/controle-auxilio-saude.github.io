@@ -15,7 +15,7 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
   test.describe(nome, () => {
     test.use({ viewport })
 
-    test('início: título em maiúsculas com o ano ao lado, 4 cartões, dica junto dos meses, sem gráfico/tabela', async ({ page }) => {
+    test('início: título em maiúsculas com o ano ao lado, 5 cartões, dica junto dos meses, sem gráfico/tabela', async ({ page }) => {
       const naoSimuladas = await simularSupabase(page)
       await entrar(page)
       const titulo = page.getByRole('heading', { name: 'Controle anual' })
@@ -24,12 +24,12 @@ for (const [nome, viewport] of [['celular', { width: 390, height: 844 }], ['celu
       const seletor = page.getByRole('group', { name: 'Ano' })
       const [bt, bs] = [await titulo.boundingBox(), await seletor.boundingBox()]
       expect(Math.abs(bt!.y + bt!.height / 2 - (bs!.y + bs!.height / 2))).toBeLessThan(30)
-      // 4 cartões ocupando linhas inteiras
+      // 5 cartões ocupando linhas inteiras
       const cartoes = page.getByLabel('Total do ano').locator(':scope > div')
-      await expect(cartoes).toHaveCount(4)
+      await expect(cartoes).toHaveCount(5)
       const caixas = await cartoes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
       const linhas = new Set(caixas.map((y) => Math.round(y)))
-      expect(linhas.size).toBe(nome.startsWith('celular') ? 2 : 1)
+      expect(linhas.size).toBe(nome.startsWith('celular') ? 3 : 1)
       // dica em destaque imediatamente antes da grade de meses
       const dica = page.getByText('Toque em um mês para lançar e ver as notas.')
       await expect(dica).toBeVisible()
@@ -188,4 +188,28 @@ test('cursor de mãozinha no botão + e nos botões clicáveis', async ({ page }
   await page.getByLabel('Quanto você pagou?').fill('5000')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByRole('button', { name: 'Medicamentos', exact: true })).toHaveCSS('cursor', 'pointer')
+})
+
+test.describe('explicação "i" nos cartões do Início', () => {
+  test('computador: abre ao passar o mouse', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await simularSupabase(page)
+    await entrar(page)
+    for (const [rotulo, trecho] of [['Gasto no ano', /valor pago em todas/], ['Reembolsável', /cabe no limite/], ['Excedente', /passou do limite mensal/], ['Recebido', /tela Recebidos/], ['Falta receber', /menos o que já recebeu/]] as const) {
+      await page.getByRole('button', { name: `O que é ${rotulo}?` }).hover()
+      await expect(page.getByText(trecho)).toBeVisible()
+    }
+    if (process.env.PRINTS_DIR) await page.screenshot({ path: `${process.env.PRINTS_DIR}/i-pc.png` })
+  })
+  test('celular: abre ao tocar e não cria rolagem lateral', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', baseURL: 'http://localhost:4174' })
+    const page = await ctx.newPage()
+    await simularSupabase(page)
+    await entrar(page)
+    await page.getByRole('button', { name: 'O que é Falta receber?' }).tap()
+    await expect(page.getByText(/menos o que já recebeu/)).toBeVisible()
+    await semRolagemLateral(page)
+    if (process.env.PRINTS_DIR) await page.screenshot({ path: `${process.env.PRINTS_DIR}/i-cel.png` })
+    await ctx.close()
+  })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { novaDespesa } from './fabrica'
 import { relatorioIR } from './irpf'
-import { resumoRecebimentos } from './recebimentos'
+import { resumoRecebimentos, faltaReceber } from './recebimentos'
 import type { Recebimento } from './tipos'
 
 const rec = (valor: number, data: string, forma: Recebimento['forma'] = 'contracheque', deleted = false): Recebimento => ({ id: crypto.randomUUID(), user_id: 'u', data_recebimento: data, valor, forma, competencia_referencia: null, observacoes: null, deleted })
@@ -33,5 +33,13 @@ describe('valores recebidos', () => {
   it('o relatório de IR usa os valores recebidos quando existem', () => {
     expect(relatorioIR(despesas, 2026, { nome: 'T', cpf: null }, [], null, lista).totalAuxilioRecebido).toBe(2613.81)
     expect(relatorioIR(despesas, 2026, { nome: 'T', cpf: null }, [], null, []).totalAuxilioRecebido).toBe(1300)
+  })
+})
+
+describe('falta receber = lançado − recebido (D-036)', () => {
+  it('subtrai o recebido do lançado, sem erro de centavos e sem ficar negativo', () => {
+    expect(faltaReceber(10267.81, 5691.97)).toBe(4575.84)
+    expect(faltaReceber(500, 0)).toBe(500)
+    expect(faltaReceber(300, 320)).toBe(0)
   })
 })

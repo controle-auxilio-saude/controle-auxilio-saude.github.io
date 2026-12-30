@@ -100,3 +100,5 @@ O teste E2E "mesma conta em dois aparelhos" reproduz o caso e falhava na versão
 - A pessoa escolhida (Diogo, Gleice ou Família) fica guardada no aparelho e vale para Início, Mês, Recebidos, Relatórios, Exportações e Glosas. Os seletores só aparecem com dois ou mais titulares, então quem tem um titular só não vê mudança.
 - Relatório de IR: sempre de um titular, com o CPF dele.
 - **Atualização de aparelhos:** a versão anterior apagava o titular principal da cópia local ao receber o segundo titular. O banco local (Dexie v3) descarta o cursor de `titulares`, e a sincronização seguinte baixa todos de novo. Verificado com a versão publicada até então atualizando para esta.
+
+**D-036 — Cartão "Falta receber" e explicações nos cartões do Início (pedido do responsável, 29/12/2026).** O Início ganhou um quinto cartão, "Falta receber" = Gasto no ano − Recebido (nunca negativo), para o titular escolhido ou a Família, visível para todos os usuários. "Saldo a reembolsar" (ou "Excedente") continua sendo o que passou do limite. Cada cartão tem um botão "i" com a explicação, que abre com o mouse, o toque ou o teclado.
