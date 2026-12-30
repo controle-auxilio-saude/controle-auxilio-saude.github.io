@@ -90,3 +90,12 @@ O teste E2E "mesma conta em dois aparelhos" reproduz o caso e falhava na versão
 - **Solicitado:** o valor solicitado informado na despesa; se não foi informado, o valor pago. Despesa cancelada não conta.
 - **Reembolsado:** a soma da tela Recebidos, pelo "mês de referência" de cada recebimento ou, sem ele, pelo mês em que o dinheiro caiu. Se não houver recebimento no período, vale o informado nas despesas.
 - Com filtro de beneficiário, categoria, situação ou prestador, o painel usa só o informado nas despesas, porque um recebimento não é ligado a despesas específicas. A tela explica isso.
+
+**D-035 — Vários titulares na mesma conta e a visão "Família" (pedido do responsável, 29/12/2026).** O responsável quer lançar também as despesas da esposa, que tem o próprio auxílio, e ver o total do casal. Decisões dele:
+- **Mesma conta:** a esposa entra com o mesmo e-mail e senha. Os titulares ficam na tabela `titulares` (deixou de ser um por conta), com `nome` editável e `ordem` (0 = principal).
+- **Cada titular tem as próprias despesas, recebimentos e verba extra**, e o próprio teto mensal. O histórico de limites continua um só, porque o ato do DG vale para todos os titulares. A Família soma os resumos calculados por titular (não junta os gastos num limite só).
+- **Dependentes compartilhados** entre os titulares.
+- **"Família" só para ver totais:** todo lançamento é de um titular, porque o reembolso é pedido por um titular. O nome "Família" é editável.
+- `titular_id` em despesas, recebimentos e limites_adicionais; **null = titular principal**, para os dados antigos e para versões antigas do app. Sem chave estrangeira de propósito: um aparelho novo pode criar um titular padrão offline, que é descartado quando a nuvem já tem titular (os registros ligados a ele passam ao principal). Id desconhecido também é tratado como principal.
+- A pessoa escolhida (Diogo, Gleice ou Família) fica guardada no aparelho e vale para Início, Mês, Recebidos, Relatórios, Exportações e Glosas. Os seletores só aparecem com dois ou mais titulares, então quem tem um titular só não vê mudança.
+- Relatório de IR: sempre de um titular, com o CPF dele.

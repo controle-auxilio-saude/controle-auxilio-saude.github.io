@@ -10,8 +10,11 @@ import { loadEnv, type Plugin } from 'vite'
 export function montarCsp(supabaseUrl: string | undefined): string {
   const conectar = ["'self'"]
   if (supabaseUrl) {
-    const host = new URL(supabaseUrl).host
+    const u = new URL(supabaseUrl)
+    const host = u.host
     conectar.push(`https://${host}`, `wss://${host}`)
+    // Supabase local (testes no próprio computador) usa http; na produção é sempre https
+    if (u.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(u.hostname)) conectar.push(`http://${host}`, `ws://${host}`)
   }
   conectar.push('https://api.anthropic.com') // modo IA opcional (src/knowledge/ia.ts)
   return [

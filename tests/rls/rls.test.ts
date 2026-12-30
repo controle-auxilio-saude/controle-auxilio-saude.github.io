@@ -41,7 +41,7 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
     ).toBeNull()
     expect((await a.cli.from('limites').insert({ valor: 1300, inicio_vigencia: '2026-04-06' })).error).toBeNull()
     expect((await a.cli.from('recebimentos').insert({ valor: 1300, data_recebimento: '2026-05-10', forma: 'contracheque' })).error).toBeNull()
-    expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/nota.png`, new Blob(['nota fiscal ficticia']), { contentType: 'image/png' })).error).toBeNull()
+    expect((await a.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/nota.png`, new Blob(['nota fiscal ficticia'], { type: 'image/png' }), { contentType: 'image/png' })).error).toBeNull()
   }, 60_000)
 
   afterAll(async () => {
@@ -105,7 +105,7 @@ describe.skipIf(!temAmbiente)('RLS: cada usuário vê só os próprios dados', (
   it('anexos: outro usuário não lista, não baixa e não grava na pasta de A', async () => {
     expect((await b.cli.storage.from('anexos').list(`${a.id}/${despesaA}`)).data ?? []).toHaveLength(0)
     expect((await b.cli.storage.from('anexos').download(`${a.id}/${despesaA}/nota.png`)).error).not.toBeNull()
-    expect((await b.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/invasor.png`, new Blob(['x']), { contentType: 'image/png' })).error).not.toBeNull()
+    expect((await b.cli.storage.from('anexos').upload(`${a.id}/${despesaA}/invasor.png`, new Blob(['x'], { type: 'image/png' }), { contentType: 'image/png' })).error).not.toBeNull()
     expect((await a.cli.storage.from('anexos').download(`${a.id}/${despesaA}/nota.png`)).error).toBeNull()
   })
 
