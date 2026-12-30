@@ -67,7 +67,7 @@ export function Inicio() {
       ? { rotulo: 'Saldo a reembolsar', valor: resumo.excedente, dica: 'O que passou do limite mensal e ainda não coube nos meses seguintes. Esse saldo zera em 31/12.' }
       : { rotulo: 'Excedente', valor: resumo.excedente, dica: 'O que passou do limite mensal. Não passa para os meses seguintes.' },
     { rotulo: 'Recebido', valor: recebido, dica: `Soma do que você registrou na tela Recebidos com data em ${ano}.` },
-    { rotulo: 'Falta receber', valor: faltaReceber(resumo.totalGasto, recebido), dica: 'O que você lançou menos o que já recebeu (Gasto no ano − Recebido). Inclui gastos acima do limite, que a PF pode não reembolsar.' },
+    { rotulo: 'Falta a receber', valor: faltaReceber(resumo.reembolsavel, recebido), dica: 'O que cabe no limite menos o que você já recebeu (Reembolsável − Recebido). Não inclui o que passou do limite.' },
   ]
 
   if (!despesas) return <Carregando linhas={6} />

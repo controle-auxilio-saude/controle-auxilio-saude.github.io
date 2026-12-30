@@ -195,7 +195,7 @@ test.describe('explicação "i" nos cartões do Início', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await simularSupabase(page)
     await entrar(page)
-    for (const [rotulo, trecho] of [['Gasto no ano', /valor pago em todas/], ['Reembolsável', /cabe no limite/], ['Excedente', /passou do limite mensal/], ['Recebido', /tela Recebidos/], ['Falta receber', /menos o que já recebeu/]] as const) {
+    for (const [rotulo, trecho] of [['Gasto no ano', /valor pago em todas/], ['Reembolsável', /cabe no limite/], ['Excedente', /passou do limite mensal/], ['Recebido', /tela Recebidos/], ['Falta a receber', /menos o que você já recebeu/]] as const) {
       await page.getByRole('button', { name: `O que é ${rotulo}?` }).hover()
       await expect(page.getByText(trecho)).toBeVisible()
     }
@@ -206,8 +206,8 @@ test.describe('explicação "i" nos cartões do Início', () => {
     const page = await ctx.newPage()
     await simularSupabase(page)
     await entrar(page)
-    await page.getByRole('button', { name: 'O que é Falta receber?' }).tap()
-    await expect(page.getByText(/menos o que já recebeu/)).toBeVisible()
+    await page.getByRole('button', { name: 'O que é Falta a receber?' }).tap()
+    await expect(page.getByText(/menos o que você já recebeu/)).toBeVisible()
     await semRolagemLateral(page)
     if (process.env.PRINTS_DIR) await page.screenshot({ path: `${process.env.PRINTS_DIR}/i-cel.png` })
     await ctx.close()

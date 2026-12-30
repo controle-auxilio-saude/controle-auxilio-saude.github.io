@@ -36,8 +36,8 @@ describe('valores recebidos', () => {
   })
 })
 
-describe('falta receber = lançado − recebido (D-036)', () => {
-  it('subtrai o recebido do lançado, sem erro de centavos e sem ficar negativo', () => {
+describe('falta a receber = reembolsável − recebido (D-036)', () => {
+  it('subtrai o recebido do reembolsável, sem erro de centavos e sem ficar negativo', () => {
     expect(faltaReceber(10267.81, 5691.97)).toBe(4575.84)
     expect(faltaReceber(500, 0)).toBe(500)
     expect(faltaReceber(300, 320)).toBe(0)
