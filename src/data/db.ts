@@ -50,6 +50,9 @@ export class BancoLocal extends Dexie {
             if (r._padrao && !r._dirty) r._padrao = 0
           })
         }
+        // A versão anterior apagava o titular principal da cópia local ao receber um segundo titular.
+        // Sem o cursor, a próxima sincronização baixa todos os titulares de novo.
+        await tx.table('meta').delete('pull:titulares')
       })
   }
 }

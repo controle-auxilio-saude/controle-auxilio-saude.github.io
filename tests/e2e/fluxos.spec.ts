@@ -59,6 +59,8 @@ test('importar o modelo com 20 linhas fictícias gera 20 despesas', async ({ pag
   await page.getByRole('button', { name: 'Salvar 20 despesas' }).click()
   await expect(page.getByText('20 despesas importadas.')).toBeVisible()
   await page.goto('./#/graficos')
-  await page.getByLabel('Ano', { exact: true }).selectOption('2026')
+  await expect(page.getByRole('heading', { name: 'Relatórios' })).toBeVisible()
+  // o modelo de exemplo usa datas do ano anterior
+  await page.getByRole('combobox', { name: 'Ano', exact: true }).selectOption(String(new Date().getFullYear() - 1))
   await expect(page.getByText(/seu maior gasto foi com/)).toBeVisible()
 })
