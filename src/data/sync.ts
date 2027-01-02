@@ -101,7 +101,7 @@ async function descartarPadraoEquivalente(tabela: import('dexie').Table, t: Tabe
     // só o padrão que nunca foi enviado (ainda pendente); o já enviado é um titular de verdade
     const locais = await tabela.filter((l) => l._padrao === 1 && Boolean(l._dirty) && l.id !== srv.id).toArray()
     for (const l of locais) await descartarTitularPadrao(l.id)
-  } else if (t === 'limites') {
+  } else if (t === 'limites' && !srv.titular_id && !srv.so_mes) {
     const locais = await tabela.filter((l) => l._padrao === 1 && l.id !== srv.id && l.inicio_vigencia === srv.inicio_vigencia && Number(l.valor) === Number(srv.valor)).toArray()
     for (const l of locais) await tabela.delete(l.id)
   }
@@ -116,7 +116,7 @@ const UNICAS_POR_USUARIO = ['configuracoes'] as const
  */
 async function descartarTitularPadrao(id: string) {
   const db = banco()
-  for (const t of ['despesas', 'recebimentos', 'limites_adicionais'] as const) {
+  for (const t of ['despesas', 'recebimentos', 'limites_adicionais', 'limites'] as const) {
     const tabela = db.table(t)
     const ligados = await tabela.filter((r) => r.titular_id === id).toArray()
     for (const r of ligados) await tabela.put({ ...r, titular_id: null, _dirty: r._dirty || Date.now() })
@@ -150,7 +150,7 @@ async function enviarTabela(t: TabelaSync, uid: string) {
     if (t === 'limites') {
       const padroes = sujas.filter((l) => String(l.fonte ?? '').startsWith('Padrão do app'))
       if (padroes.length) {
-        const { data: existentes } = await comPrazo(supabase.from('limites').select('id, valor, inicio_vigencia').eq('user_id', uid).eq('deleted', false))
+        const { data: existentes } = await comPrazo(supabase.from('limites').select('id, valor, inicio_vigencia').eq('user_id', uid).eq('deleted', false).is('titular_id', null).not('so_mes', 'is', true))
         for (const l of padroes) {
           const igual = (existentes ?? []).find((e) => e.id !== l.id && e.inicio_vigencia === l.inicio_vigencia && Number(e.valor) === Number(l.valor))
           if (igual) {

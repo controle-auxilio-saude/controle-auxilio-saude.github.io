@@ -25,7 +25,15 @@ export const MESES_BIMESTRE_FINAL = [11, 12] as const
  */
 export function limiteVigente(limites: Limite[], ano: number, mes: number): number {
   const fim = ultimoDiaDoMes(ano, mes)
-  const vigentes = limites.filter((l) => !l.deleted && l.inicio_vigencia <= fim).sort((a, b) => b.inicio_vigencia.localeCompare(a.inicio_vigencia))
+  const comp = competencia(ano, mes)
+  // D-037: o valor "só neste mês" vence; no mesmo mês de início, o do titular vence o geral
+  const proprioAntes = (a: Limite, b: Limite) => Number(Boolean(b.titular_id)) - Number(Boolean(a.titular_id))
+  const ativos = limites.filter((l) => !l.deleted)
+  const doMes = ativos.filter((l) => l.so_mes && l.inicio_vigencia.startsWith(comp)).sort(proprioAntes)
+  if (doMes.length) return doMes[0].valor
+  const vigentes = ativos
+    .filter((l) => !l.so_mes && l.inicio_vigencia <= fim)
+    .sort((a, b) => b.inicio_vigencia.slice(0, 7).localeCompare(a.inicio_vigencia.slice(0, 7)) || proprioAntes(a, b) || b.inicio_vigencia.localeCompare(a.inicio_vigencia))
   return vigentes[0]?.valor ?? 0
 }
 

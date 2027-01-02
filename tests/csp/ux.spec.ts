@@ -172,9 +172,9 @@ test.describe('relatórios ligados ao que foi lançado e recebido', () => {
     await expect(totais.locator('div', { hasText: 'Solicitado' }).last()).toContainText('500,00')
     await expect(totais.locator('div', { hasText: 'Reembolsado' }).last()).toContainText('320,00')
     await expect(page.getByText(/Reembolsado: a soma da tela Recebidos/)).toBeVisible()
-    // tabela do ano: mesmos valores em janeiro
+    // ano a ano: no celular, o cartão de janeiro traz a despesa lançada
     await page.getByRole('tab', { name: 'Ano a ano' }).click()
-    await expect(page.getByText(/Solicitado/).first()).toBeVisible()
+    await expect(page.getByRole('list', { name: `Meses de ${ano}` }).getByRole('listitem').first()).toContainText('500,00')
   })
 })
 

@@ -1,12 +1,12 @@
 /**
  * Vários titulares do auxílio na mesma conta (ex.: o casal) e a visão "Família" (D-035).
  * - Cada titular tem as próprias despesas, recebimentos e verba extra, e o próprio teto mensal
- *   (calculado com o histórico de limites, que é um só: o ato do DG vale para todos).
+ *   (o histórico geral vale para todos; o usuário pode alterar o de um titular, D-037).
  * - "Família" só soma: os lançamentos são sempre de um titular.
  * - Registro sem titular_id (ou com um titular que não existe mais) é do titular principal.
  */
 import { reais, centavos, somar } from './dinheiro'
-import { resumoAno, type OpcoesResumo, type ResumoAno, type ResumoMes, type SituacaoMes } from './limites'
+import { limiteVigente, resumoAno, type OpcoesResumo, type ResumoAno, type ResumoMes, type SituacaoMes } from './limites'
 import type { Despesa, Limite, LimiteAdicional, Titular } from './tipos'
 
 export const FAMILIA = 'familia' as const
@@ -85,6 +85,22 @@ export function somarResumos(rs: ResumoAno[]): ResumoAno {
   return ano
 }
 
+/** Limites que valem para um titular: os gerais e os dele. D-037 */
+export function limitesDoTitular(limites: Limite[], titularId: string | null): Limite[] {
+  return limites.filter((l) => !l.titular_id || l.titular_id === titularId)
+}
+
+export function limiteDoTitular(limites: Limite[], ano: number, mes: number, titularId: string | null, ts: Titular[]): number {
+  return limiteVigente(limitesDoTitular(limites, titularId ?? principal(ts)?.id ?? null), ano, mes)
+}
+
+/** Limite do mês para a seleção: o do titular, ou a soma na Família. */
+export function limiteDaSelecao(limites: Limite[], ano: number, mes: number, ts: Titular[], sel: Selecao | null | undefined): number {
+  const ativos = ordenarTitulares(ts)
+  if (ativos.length > 1 && (!sel || sel === FAMILIA)) return somar(ativos.map((t) => limiteDoTitular(limites, ano, mes, t.id, ts)))
+  return limiteDoTitular(limites, ano, mes, ativos.length > 1 ? selecaoValida(sel, ts) : null, ts)
+}
+
 /** Resumo do ano para a seleção: um titular, ou a Família (soma dos titulares). */
 export function resumoDaSelecao(
   despesas: Despesa[],
@@ -97,11 +113,11 @@ export function resumoDaSelecao(
 ): ResumoAno {
   const ativos = ordenarTitulares(ts)
   const doUm = (id: string | null) =>
-    resumoAno(doTitular(despesas, id, ts), limites, doTitular(adicionais, id, ts), ano, {
+    resumoAno(doTitular(despesas, id, ts), limitesDoTitular(limites, id), doTitular(adicionais, id, ts), ano, {
       ...opcoes,
       recebimentos: opcoes.recebimentos && doTitular(opcoes.recebimentos, id, ts),
     })
-  if (ativos.length <= 1) return resumoAno(despesas, limites, adicionais, ano, opcoes)
+  if (ativos.length <= 1) return resumoAno(despesas, limitesDoTitular(limites, ativos[0]?.id ?? null), adicionais, ano, opcoes)
   if (!sel || sel === FAMILIA) return somarResumos(ativos.map((t) => doUm(t.id)))
   return doUm(selecaoValida(sel, ts))
 }

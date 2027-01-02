@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { CATEGORIAS } from '@/domain/categorias'
-import { formatarData } from '@/domain/datas'
+import { formatarData, nomeCompetencia } from '@/domain/datas'
 import { AVISO_IRPF, tabelaIrpf } from '@/domain/irpf'
 import { AVISO_ACUMULA_NO_ANO, AVISO_DATA_INICIAL, AVISO_LIMITE_PADRAO } from '@/domain/limites'
 import type { Configuracoes as Config, Limite } from '@/domain/tipos'
 import { gerarBackup, restaurarBackup } from '@/data/backup'
 import { salvarChaveIa, useChaveIa } from '@/data/chaveIa'
 import { carregarDemo, removerDemo } from '@/data/demo'
+import { usePessoas } from '@/data/pessoa'
 import { excluir, salvar, useConfig, useLimites } from '@/data/repositorio'
 import { usuarioDoBanco } from '@/data/db'
 import { baixar } from '@/lib/export/relatorio'
@@ -33,6 +34,7 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 export default function Configuracoes() {
   const config = useConfig()
   const limites = useLimites()
+  const pessoas = usePessoas()
   const { preferencia, definir } = useTema()
   const [novoLimite, setNovoLimite] = useState<Limite | null>(null)
   const atualizar = (p: Partial<Config>) => config && void salvar('configuracoes', { ...config, ...p })
@@ -50,7 +52,7 @@ export default function Configuracoes() {
           {limites.map((l) => (
             <li key={l.id} className="flex items-center gap-2 rounded-lg bg-muted/40 p-2 text-sm">
               <div className="flex-1">
-                <Valor v={l.valor} className="font-semibold" /> a partir de {formatarData(l.inicio_vigencia)}
+                <Valor v={l.valor} className="font-semibold" /> {l.so_mes ? `só em ${nomeCompetencia(l.inicio_vigencia.slice(0, 7))}` : `a partir de ${formatarData(l.inicio_vigencia)}`}{l.titular_id && pessoas.varios && ` · ${pessoas.nomePorId(l.titular_id)}`}
                 {l.fonte && <span className="block text-xs text-muted-foreground">Fonte: {l.fonte}</span>}
               </div>
               <Button variant="ghost" size="sm" onClick={() => setNovoLimite(l)}>Editar</Button>

@@ -93,7 +93,7 @@ export function textoDestaque(fatias: Fatia[]): string {
 export type LinhaMensal = { mes: string; numero: number; total: number; solicitado: number; limite: number; acimaDoLimite: boolean } & Partial<Record<CategoriaId, number>>
 
 /** Gasto mensal por categoria (barras empilhadas) + solicitado × limite (linha). */
-export function porMes(ds: Despesa[], ano: number, limites: Limite[]): LinhaMensal[] {
+export function porMes(ds: Despesa[], ano: number, limites: Limite[] | ((mes: number) => number)): LinhaMensal[] {
   return MESES_CURTOS.map((nome, i) => {
     const comp = competencia(ano, i + 1)
     const doMes = ds.filter((d) => d.competencia === comp)
@@ -102,7 +102,7 @@ export function porMes(ds: Despesa[], ano: number, limites: Limite[]): LinhaMens
       numero: i + 1,
       total: somar(doMes.map((d) => d.valor_pago)),
       solicitado: somar(doMes.map(solicitadoDe)),
-      limite: limiteVigente(limites, ano, i + 1),
+      limite: typeof limites === 'function' ? limites(i + 1) : limiteVigente(limites, ano, i + 1),
       acimaDoLimite: false,
     }
     linha.acimaDoLimite = linha.limite > 0 && linha.solicitado > linha.limite

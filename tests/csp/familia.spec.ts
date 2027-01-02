@@ -75,6 +75,18 @@ test('casal: cadastrar a Gleice, lançar para cada um e ver Diogo, Gleice e Fam�
   await expect(itens).toHaveCount(2)
   await expect(itens.filter({ hasText: 'Gleice' })).toHaveCount(1)
 
+  // limite de maio só da Gleice: o do Diogo não muda (D-037)
+  await page.getByRole('button', { name: 'Alterar limite' }).click()
+  await page.getByRole('dialog').getByRole('radio', { name: 'Gleice' }).click()
+  await page.getByRole('dialog').getByLabel('Limite mensal').fill('40000')
+  await page.getByRole('button', { name: 'Salvar limite' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByLabel('Resumo do mês')).toContainText('1.700,00') // 1.300 + 400
+  await page.getByRole('button', { name: 'Alterar limite' }).click()
+  await page.getByRole('dialog').getByRole('radio', { name: 'Gleice' }).click()
+  await page.getByRole('button', { name: 'Voltar ao valor anterior' }).click()
+  await expect(page.getByLabel('Resumo do mês')).toContainText('2.600,00')
+
   // verba extra só da Gleice
   await page.goto('./#/?ano=2026')
   await page.getByRole('radiogroup', { name: 'Mostrar' }).getByRole('radio', { name: 'Família' }).click()
@@ -91,8 +103,10 @@ test('casal: cadastrar a Gleice, lançar para cada um e ver Diogo, Gleice e Fam�
   const folha = page.getByRole('dialog')
   await folha.getByRole('radiogroup', { name: 'De quem é o recebimento?' }).getByRole('radio', { name: 'Gleice' }).click()
   await folha.getByLabel('Valor recebido').fill('50000')
+  await folha.getByLabel('Data do recebimento').fill('2026-06-25')
   await folha.getByRole('button', { name: 'Salvar recebimento' }).click()
   await expect(folha).toHaveCount(0)
+  await page.getByLabel('Ano', { exact: true }).selectOption('2026')
   const mostrarReceb = page.getByRole('radiogroup', { name: 'Mostrar' })
   await mostrarReceb.getByRole('radio', { name: 'Diogo' }).click()
   await expect(page.getByRole('list', { name: 'Recebimentos' })).toHaveCount(0)
@@ -101,11 +115,12 @@ test('casal: cadastrar a Gleice, lançar para cada um e ver Diogo, Gleice e Fam�
 
   // "Falta a receber" = reembolsável − recebido, para cada pessoa e para a Família (D-036)
   await page.goto('./#/recebimentos')
+  await page.getByLabel('Ano', { exact: true }).selectOption('2026')
   await page.getByRole('button', { name: /^Editar recebimento/ }).click()
   await page.getByRole('dialog').getByLabel('Valor recebido').fill('32000')
   await page.getByRole('dialog').getByRole('button', { name: 'Salvar recebimento' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.goto(`./#/?ano=${new Date().getFullYear()}`)
+  await page.goto('./#/?ano=2026')
   for (const [pessoa, saldo] of [['Gleice', '180,00'], ['Diogo', '1.300,00'], ['Família', '1.480,00']]) {
     await page.getByRole('radiogroup', { name: 'Mostrar' }).getByRole('radio', { name: pessoa }).click()
     await expect(cartao(page, 'Falta a receber')).toContainText(saldo)

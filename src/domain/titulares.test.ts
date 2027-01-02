@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { novaDespesa } from './fabrica'
 import { resumoAno } from './limites'
 import type { Limite, LimiteAdicional, Recebimento, Titular } from './tipos'
-import { daSelecao, FAMILIA, nomeTitular, ordenarTitulares, principal, resumoDaSelecao, selecaoValida, titularDoRegistro } from './titulares'
+import { daSelecao, limiteDaSelecao, FAMILIA, nomeTitular, ordenarTitulares, principal, resumoDaSelecao, selecaoValida, titularDoRegistro } from './titulares'
 
 const U = 'u1'
 const tit = (id: string, ordem: number, nome: string | null = null, extra: Partial<Titular> = {}): Titular => ({ id, user_id: U, nome, ordem, matricula: null, cpf: null, situacao: 'ativo', renuncia_per_capita: false, cnpjs_vinculados: [], ...extra })
@@ -82,5 +82,20 @@ describe('vários titulares na mesma conta (D-035)', () => {
     expect(resumoDaSelecao(ds, limites, [], 2026, {}, ts, FAMILIA).meses[4].situacao).toBe('aberto')
     const pagos = ds.map((d) => ({ ...d, status: 'liberado' as const }))
     expect(resumoDaSelecao(pagos, limites, [], 2026, {}, ts, FAMILIA).meses[4].situacao).toBe('pago')
+  })
+
+  it('limite alterado pelo usuário: só no mês ou dele em diante, e só para aquele titular (D-037)', () => {
+    const lim = (valor: number, inicio: string, extra: Partial<Limite> = {}): Limite => ({ id: crypto.randomUUID(), user_id: U, valor, inicio_vigencia: inicio, fonte: null, ...extra })
+    const ls = [lim(1300, '2026-04-06'), lim(2000, '2026-05-01', { titular_id: 't-gleice', so_mes: true }), lim(1500, '2026-07-01', { titular_id: 't-gleice' }), lim(1400, '2026-10-01')]
+    const de = (mes: number, sel: string) => limiteDaSelecao(ls, 2026, mes, ts, sel)
+    expect([3, 4, 5, 6, 7, 9, 10].map((m) => de(m, 't-gleice'))).toEqual([0, 1300, 2000, 1300, 1500, 1500, 1400])
+    expect([4, 5, 7, 10].map((m) => de(m, 't-diogo'))).toEqual([1300, 1300, 1300, 1400])
+    expect([5, 7].map((m) => de(m, FAMILIA))).toEqual([3300, 2800])
+    // no mesmo mês de início, o valor do titular vence o geral, mesmo com dia anterior
+    expect(limiteDaSelecao([lim(1300, '2026-04-06'), lim(900, '2026-04-01', { titular_id: 't-diogo' })], 2026, 4, ts, 't-diogo')).toBe(900)
+    // titular único: usa o próprio valor; o de um titular excluído não conta
+    expect(limiteDaSelecao([lim(1300, '2026-04-06'), lim(900, '2026-05-01', { titular_id: 't-diogo' }), lim(5000, '2026-05-01', { titular_id: 't-gleice' })], 2026, 6, [DIOGO], 't-diogo')).toBe(900)
+    const r = resumoDaSelecao([desp(1900, '2026-05-10', 't-gleice'), desp(1900, '2026-05-10')], ls, [], 2026, {}, ts, FAMILIA)
+    expect(r.meses[4]).toMatchObject({ limite: 3300, reembolsavel: 3200, excedente: 600 })
   })
 })

@@ -14,7 +14,7 @@ import { ORDEM_STATUS, STATUS } from '@/domain/status'
 import { useConfig, useDependentes, useDespesas, useLimites, usePerfil, useRecebimentos } from '@/data/repositorio'
 import { usePessoas } from '@/data/pessoa'
 import { SeletorPessoa } from '@/components/SeletorPessoa'
-import { daSelecao } from '@/domain/titulares'
+import { daSelecao, limiteDaSelecao } from '@/domain/titulares'
 import { Select } from '../despesas/FormDespesa'
 import { CORES } from '../despesas/IconeCategoria'
 
@@ -51,7 +51,7 @@ function PainelGraficos() {
   const reembolsadoRecebido = reembolsadoDosRecebidos(recebimentos, f)
   const t = totais(lista, reembolsadoRecebido)
   const cats = porCategoria(lista)
-  const mensal = useMemo(() => porMes(filtrar(despesas ?? [], { ...f, mes: undefined }), f.ano ?? new Date().getFullYear(), limites), [despesas, f, limites])
+  const mensal = useMemo(() => porMes(filtrar(despesas ?? [], { ...f, mes: undefined }), f.ano ?? new Date().getFullYear(), (mes) => limiteDaSelecao(limites, f.ano ?? new Date().getFullYear(), mes, pessoas.titulares, pessoas.sel)), [despesas, f, limites, pessoas.titulares, pessoas.sel])
   const benef = porBeneficiario(lista, dependentes, perfil?.nome ?? 'Titular')
   const status = porStatus(lista)
   const prestadores = topPrestadores(lista)

@@ -13,6 +13,7 @@ import { usePessoas } from '@/data/pessoa'
 import { SeletorPessoa } from '@/components/SeletorPessoa'
 import { gerarObservacao } from '@/domain/observacao'
 import { useAdicionais, useConfig, useDependentes, useDespesas, useLimites, useRecebimentos } from '@/data/repositorio'
+import { FolhaLimiteMes } from '../config/FolhaLimiteMes'
 import { ItemDespesa } from '../despesas/ItemDespesa'
 
 const ROTULO_SITUACAO = { aberto: 'Aberto', solicitado: 'Solicitado', pago: 'Pago' } as const
@@ -34,6 +35,7 @@ export function Mes() {
   const acumularNoAno = Boolean(config?.preferencias?.excedenteAcumulaNoAno)
   const [selecao, setSelecao] = useState<Set<string>>(new Set())
   const [modoSelecao, setModoSelecao] = useState(false)
+  const [editandoLimite, setEditandoLimite] = useState(false)
   const [obs, setObs] = useState<string | null>(null)
   const toque = useRef<{ x: number; y: number } | null>(null)
 
@@ -79,7 +81,7 @@ export function Mes() {
         </div>
         <Valor v={m.totalGasto} className="block text-3xl font-bold" />
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-          <div><dt className="text-muted-foreground">{p.varios && p.sel === FAMILIA ? `Limites somados (${p.titulares.length} titulares)` : 'Limite mensal vigente'}</dt><dd><Valor v={m.limite} /></dd></div>
+          <div><dt className="text-muted-foreground">{p.varios && p.sel === FAMILIA ? `Limites somados (${p.titulares.length} titulares)` : 'Limite mensal vigente'}</dt><dd className="flex flex-wrap items-center gap-x-2"><Valor v={m.limite} /><button type="button" onClick={() => setEditandoLimite(true)} className="min-h-8 font-medium text-primary underline">Alterar limite</button></dd></div>
           <div><dt className="text-muted-foreground">Reembolsável</dt><dd className="font-semibold text-primary"><Valor v={m.reembolsavel} /></dd></div>
           {acumularNoAno && <div><dt className="text-muted-foreground">Saldo vindo dos meses anteriores</dt><dd><Valor v={m.saldoAnterior} /></dd></div>}
           <div><dt className="text-muted-foreground">{acumularNoAno ? 'Saldo para o próximo mês' : 'Excedente'}</dt><dd><Valor v={m.excedente} /></dd></div>
@@ -89,7 +91,7 @@ export function Mes() {
           <div><dt className="text-muted-foreground">Glosado</dt><dd><Valor v={m.glosado} /></dd></div>
         </dl>
         {m.excedente > 0 && <div className="mt-3"><Aviso nivel="aviso">{acumularNoAno ? (m.mes === 12 ? `Saldo que sobra em dezembro não passa para o ano seguinte. ${AVISO_ACUMULA_NO_ANO}` : AVISO_ACUMULA_NO_ANO) : AVISO_EXCEDENTE}</Aviso></div>}
-        {m.limite === 0 && <div className="mt-3"><Aviso>Não há limite cadastrado para este mês. Ajuste o histórico em Mais → Configurações.</Aviso></div>}
+        {m.limite === 0 && <div className="mt-3"><Aviso>Não há limite cadastrado para este mês. Toque em “Alterar limite” para informar.</Aviso></div>}
         {m.adicionalUsado === 0 && m.excedente > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
             Se a PF liberar verba extra no fim do ano, informe na <Link to={`/?ano=${ano}`} className="font-medium text-primary underline">página de Início</Link> (botão “Aumentar limite”).
@@ -132,6 +134,7 @@ export function Mes() {
       )}
       <p className="mt-3 text-center text-xs text-muted-foreground">Dica: deslize uma despesa para a esquerda para editar ou excluir. Deslize a tela para trocar de mês.</p>
 
+      {editandoLimite && <FolhaLimiteMes key={comp} comp={comp} aoFechar={() => setEditandoLimite(false)} />}
       <Folha aberta={obs != null} aoFechar={() => setObs(null)} titulo="Texto do campo Observação" descricao="Confira e cole no portal oficial. Base: Guia Ilustrado (regras de preenchimento).">
         <Textarea value={obs ?? ''} onChange={(e) => setObs(e.target.value)} rows={6} className="text-base" />
         <Button onClick={() => { void navigator.clipboard.writeText(obs ?? ''); toast.success('Texto copiado.') }}><ClipboardCopy aria-hidden /> Copiar</Button>

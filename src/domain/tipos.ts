@@ -102,6 +102,10 @@ export interface Anexo extends Linha {
 
 /** IN 334/2026, art. 10, § 1º (Redação dada pela IN 345): valor e data de início da vigência. */
 export interface Limite extends Linha {
+  /** null = vale para todos os titulares; preenchido = só deste titular. D-037 */
+  titular_id?: string | null
+  /** true = vale só no mês de início; senão, dele em diante. D-037 */
+  so_mes?: boolean | null
   valor: number
   inicio_vigencia: string
   fonte: string | null
