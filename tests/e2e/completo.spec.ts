@@ -477,6 +477,18 @@ test('casal na mesma conta (D-035): Diogo e Gleice em dois aparelhos, Família s
     expect(ds.find((d) => Number(d.valor_pago) === 2000)?.titular_id).not.toBe(idGleice)
   }).toPass({ timeout: 30_000 })
 
+  // limite de maio alterado só para a Gleice, para conferir no outro aparelho (D-037)
+  await page.goto(`./#/mes/${ANO}-05`)
+  await page.getByRole('button', { name: 'Alterar limite' }).click()
+  await page.getByRole('dialog').getByRole('radio', { name: 'Gleice' }).click()
+  await page.getByRole('dialog').getByLabel('Limite mensal').fill('40000')
+  await page.getByRole('button', { name: 'Salvar limite' }).click()
+  await expect(async () => {
+    const ls = (await cli.from('limites').select('valor, titular_id, so_mes').eq('user_id', uid).eq('deleted', false)).data ?? []
+    expect(ls).toHaveLength(2)
+    expect(ls.find((l) => l.so_mes)).toMatchObject({ titular_id: idGleice, so_mes: true })
+  }).toPass({ timeout: 30_000 })
+
   // aparelho 2 (celular da Gleice), sem nada em cache
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR' })
   const p2 = await ctx2.newPage()
@@ -490,7 +502,7 @@ test('casal na mesma conta (D-035): Diogo e Gleice em dois aparelhos, Família s
   await expect(mostrar.getByRole('radio')).toHaveText(['Diogo', 'Gleice', 'Família'], { timeout: 20_000 })
   await mostrar.getByRole('radio', { name: 'Família' }).click()
   await expect(p2.getByLabel('Total do ano')).toContainText('R$ 2.500,00')
-  await expect(p2.getByLabel('Total do ano')).toContainText('R$ 1.800,00') // 1.300 do Diogo + 500 da Gleice
+  await expect(p2.getByLabel('Total do ano')).toContainText('R$ 1.700,00') // 1.300 do Diogo + 400 da Gleice (limite alterado)
   await mostrar.getByRole('radio', { name: 'Gleice' }).click()
   await expect(p2.getByLabel('Total do ano')).toContainText('R$ 500,00')
 
